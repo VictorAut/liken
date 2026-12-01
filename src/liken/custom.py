@@ -14,6 +14,7 @@ from liken.core.deduper import ThresholdDeduper
 from liken.core.registries import dedupers_registry
 from liken.exceptions import InvalidArgumentTypeError
 from liken.types import SimilarPairIndices
+from liken.validations import require_type
 
 
 # TYPES:
@@ -58,12 +59,28 @@ class _Custom(ThresholdDeduper):
         self._kwargs = kwargs
 
     @override
-    def validate(self, columns):
-        """No validation such that custom can be applied to single or
-        compound column
+    def validate(self, columns) -> None:
+        """Validate the column specification for single or compound use.
+
+        A custom deduper accepts a single column label or a tuple of
+        column labels of any arity (including 1, which behaves as a
+        compound column). Every member of a tuple must be a column
+        label string.
+
+        Args:
+            columns: the declared column label(s).
+
+        Raises:
+            InvalidArgumentTypeError: if `columns` is neither a `str`
+                nor a tuple whose members are all `str`.
         """
-        del columns  # Unused
-        pass
+        require_type("columns", columns, (str, tuple))
+        if isinstance(columns, tuple):
+            for label in columns:
+                if not isinstance(label, str):
+                    raise InvalidArgumentTypeError(
+                        f"`columns` members must be of type 'str', got '{type(label).__name__}'"
+                    )
 
     @override
     def _gen_similarity_pairs(self, array) -> Iterator[SimilarPairIndices]:
