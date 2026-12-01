@@ -152,9 +152,75 @@ The two `@gmail.com` records share a canonical id; the others keep their own.
 ??? note "Inversion of a custom, predicate, deduper"
     Your custom deduper is still treated as a threshold deduper, not a predicate: you cannot invert it with `~`, and predicate evaluation does not single it out. It can however be combined with real predicate dedupers in an AND step. See the limitations below.
 
+## Compound Columns
+
+A custom deduper may declare a compound column — a tuple of column labels — and receive all of them at once. The declared labels are part of the tested contract:
+
+- A **single column** hands your function a flat `list` of scalars, one entry per row.
+- A **compound column** hands your function a `list` of `dict`s: one `dict` per row, keys equal to the declared column labels, in declared tuple order. This is the [`CustomRecords`](../reference/custom.md) shape.
+
+Declare the compound column where you declare any columns — through the Dict API or a `lk.col(...)` pipeline step:
+
+```python
+import liken as lk
+
+@lk.custom.register
+def same_city_postcode(array, *, cities: str, postcodes: str):
+    seen: dict = {}
+    for i, row in enumerate(array):
+        key = (row[cities], row[postcodes])
+        if key in seen:
+            yield seen[key], i
+        else:
+            seen[key] = i
+
+df = (
+    lk.dedupe(df)
+    .apply(lk.pipeline().step(lk.col(("city", "postcode")).same_city_postcode(cities="city", postcodes="postcode")))
+    .drop_duplicates()
+)
+```
+
+Here `array` is a `list[dict]` such as `[{"city": "leeds", "postcode": "LS1 1AA"}, ...]`. A malformed column spec fails at apply time rather than inside the backend: a non-string label (e.g. `lk.col(("city", 3))`) raises `InvalidArgumentTypeError` naming the offending type. A 1-tuple of labels is valid and behaves as a compound column, handing your function the `dict` shape rather than the flat list.
+
+## Typing Your Custom Deduper
+
+Two public aliases in [`liken.custom`](../reference/custom.md) describe the two ends of the contract, so you can annotate your function fully:
+
+- `PairGenerator` — what your function **returns**: an iterable of `(i, j)` index pairs.
+- `CustomRecords` — what your function **receives** over a compound column: `list[dict[str, Any]]`, one dict per row keyed by the declared labels.
+
+```python
+import liken as lk
+from liken.custom import CustomRecords, PairGenerator
+
+
+def eq_str_len(array: list[str]) -> PairGenerator:
+    n = len(array)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if len(array[i]) == len(array[j]):
+                yield i, j
+
+
+def same_city_postcode(array: CustomRecords) -> PairGenerator:
+    seen: dict = {}
+    for i, row in enumerate(array):
+        key = (row["city"], row["postcode"])
+        if key in seen:
+            yield seen[key], i
+        else:
+            seen[key] = i
+
+
+lk.custom.register(eq_str_len)
+lk.custom.register(same_city_postcode)
+```
+
+`register` also works as a decorator (as in the examples above); the functional form is shown here so the annotations are the focus.
+
 ## Limitations
 
-- **Only single-column custom dedupers are guaranteed.** A custom function may declare a tuple of columns, and it will receive a list of `dict`s (one per record) but that shape is not a tested guarantee.
 - **`~` negation is unavailable.** Negation is defined for *predicate* dedupers only, and a registered custom deduper is a threshold deduper regardless of what it yields. Applying `~` raises `TypeError: Only predicate dedupers support inversion`. To get the negated behaviour, define a second custom function — a `not_str_same_len`, say, that yields the complementary pairs.
 
 Custom dedupers **can** be combined using AND semantics in pipelines with other dedupers.
