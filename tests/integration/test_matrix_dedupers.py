@@ -71,17 +71,22 @@ def strings_same_len(array: typing.Iterable, min_len: int = 3):
 
 
 @lk.custom.register
-def compound_key_match(array: list[dict[str, str]]):
+def compound_key_match(array: list[dict[str, str]], *, labels: tuple = ()):
     """Contract fn for compound columns.
 
     Pins the record contract on every backend: `array` is a
     `list[dict]`, one dict per row, keys equal to the declared column
-    labels in declared order. Yields pairs of rows whose full record
-    (all declared columns) matches exactly; a malformed shape raises
-    here rather than silently passing.
+    labels in declared order (pass the declared tuple via `labels`).
+    Yields pairs of rows whose full record (all declared columns)
+    matches exactly; a malformed shape raises here rather than silently
+    passing.
     """
     if not all(isinstance(row, dict) for row in array):
         raise AssertionError("compound custom fn expected list[dict] records")
+    if labels and any(list(row) != list(labels) for row in array):
+        raise AssertionError(
+            f"compound custom fn expected records keyed by the declared labels in declared order: {list(labels)}"
+        )
     seen: dict[tuple, int] = {}
     for i, row in enumerate(array):
         key = tuple(row.items())
@@ -101,17 +106,18 @@ PARAMS = [
     # compound_key_match pins the compound record shape: array is a
     # list[dict] keyed by the declared labels in declared order, and the
     # fn asserts that shape internally (AssertionError beats a silent
-    # pass). Dict API and Pipeline API declare the columns at apply;
-    # the simple API declares them at canonicalize, which contradicts
-    # the contract, so it is not used for compound custom entries.
+    # pass). Dict API and Pipeline API declare the columns at apply; the
+    # simple API declares them at canonicalize — it is exercised anyway
+    # via API_BUILDERS auto-parametrisation and passes, since the
+    # sequential path delivers the same list[dict] records.
     # Fixture rows (account, birth_country, marital_status,
     # number_children, property_type): only rows 0 and 1 share a full
     # record -> canonical [0, 0, 2, 3, 4, 5, 6, 7, 8, 9].
-    (compound_key_match, CATEGORICAL_COMPOUND_COL, {}, [0, 0, 2, 3, 4, 5, 6, 7, 8, 9]),
+    (compound_key_match, CATEGORICAL_COMPOUND_COL, {"labels": CATEGORICAL_COMPOUND_COL}, [0, 0, 2, 3, 4, 5, 6, 7, 8, 9]),
     # 1-tuple: a legal tuple[str, ...] of arity 1; behaves as compound.
     # Groups on account: {0,1,5,6} reddit, {2,7} facebook, {8,9} flickr
     # -> [0, 0, 2, 3, 4, 0, 0, 2, 8, 8].
-    (compound_key_match, ("account",), {}, [0, 0, 2, 3, 4, 0, 0, 2, 8, 8]),
+    (compound_key_match, ("account",), {"labels": ("account",)}, [0, 0, 2, 3, 4, 0, 0, 2, 8, 8]),
     # EXACT:
     # on single column
     (lk.exact, SINGLE_COL, {}, [0, 1, 2, 3, 4, 5, 6, 0, 4, 9]),

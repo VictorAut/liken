@@ -185,17 +185,21 @@ Here `array` is a `list[dict]` such as `[{"city": "leeds", "postcode": "LS1 1AA"
 
 ## Typing Your Custom Deduper
 
-Two public aliases in [`liken.custom`](../reference/custom.md) describe the two ends of the contract, so you can annotate your function fully:
+Two public aliases describe the two ends of the contract:
 
-- `PairGenerator` — what your function **returns**: an iterable of `(i, j)` index pairs.
-- `CustomRecords` — what your function **receives** over a compound column: `list[dict[str, Any]]`, one dict per row keyed by the declared labels.
+- `CustomRecords`, from `liken.custom` — what your function **receives** over a compound column: `list[dict[str, Any]]`, one dict per row keyed by the declared labels.
+- `SimilarPairIndices`, from `liken.types` — one yielded pair: a two-int tuple `(i, j)`.
+
+Annotate your function's input with the record type and its return with a `Generator` of pairs:
 
 ```python
 import liken as lk
-from liken.custom import CustomRecords, PairGenerator
+from collections.abc import Generator
+from liken.custom import CustomRecords
+from liken.types import SimilarPairIndices
 
 
-def eq_str_len(array: list[str]) -> PairGenerator:
+def eq_str_len(array: list[str]) -> Generator[SimilarPairIndices, None, None]:
     n = len(array)
     for i in range(n):
         for j in range(i + 1, n):
@@ -203,7 +207,7 @@ def eq_str_len(array: list[str]) -> PairGenerator:
                 yield i, j
 
 
-def same_city_postcode(array: CustomRecords) -> PairGenerator:
+def same_city_postcode(array: CustomRecords) -> Generator[SimilarPairIndices, None, None]:
     seen: dict = {}
     for i, row in enumerate(array):
         key = (row["city"], row["postcode"])
@@ -213,9 +217,12 @@ def same_city_postcode(array: CustomRecords) -> PairGenerator:
             seen[key] = i
 
 
-lk.custom.register(eq_str_len)
-lk.custom.register(same_city_postcode)
+lk.custom.register(eq_str_len)  # type: ignore[arg-type]
+lk.custom.register(same_city_postcode)  # type: ignore[arg-type]
 ```
+
+!!! note
+    `register`'s signature accepts any callable whose parameter is an `Iterable[object]`, so a function annotated with a narrower input type (`list[str]`, `CustomRecords`) needs the `# type: ignore[arg-type]` comment above to pass a strict type check. Registration itself is unaffected at runtime.
 
 `register` also works as a decorator (as in the examples above); the functional form is shown here so the annotations are the focus.
 

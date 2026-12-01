@@ -6,6 +6,7 @@ import pytest
 import liken as lk
 from liken.custom import _Custom
 from liken.exceptions import InvalidArgumentTypeError
+from liken.exceptions import InvalidArgumentValueError
 
 
 # REGISTER A CUSTOM CALLABLE:
@@ -13,11 +14,6 @@ from liken.exceptions import InvalidArgumentTypeError
 
 @lk.custom.register
 def probe(array):
-    yield from ()
-
-
-@lk.custom.register
-def probe_kwargs(array, *, threshold: float = 1.0):
     yield from ()
 
 
@@ -40,11 +36,24 @@ def test_validate_accepts_str_and_tuple_of_str(columns):
         (3, "int"),
         (["city", "postcode"], "list"),
         ({"city"}, "set"),
+        (("city", True), "bool"),
+        (("city", ("a",)), "tuple"),
+        (None, "NoneType"),
     ],
 )
 def test_validate_rejects_non_str_members_and_shapes(columns, bad_type):
     with pytest.raises(InvalidArgumentTypeError, match=f"'{bad_type}'"):
         _Custom(probe).validate(columns)
+
+
+def test_validate_rejects_empty_tuple():
+    with pytest.raises(InvalidArgumentValueError, match="empty tuple"):
+        _Custom(probe).validate(())
+
+
+def test_validate_rejects_repeated_labels():
+    with pytest.raises(InvalidArgumentValueError, match="Repeated labels: 'city'"):
+        _Custom(probe).validate(("city", "city"))
 
 
 def test_validate_error_names_the_argument():

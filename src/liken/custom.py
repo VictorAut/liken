@@ -1,5 +1,6 @@
 """Define custom dedupers"""
 
+from collections import Counter
 from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Iterator
@@ -11,9 +12,11 @@ from typing import final
 import pyarrow as pa
 from typing_extensions import override
 
+from liken.constants import INVALID_EMPTY_COLUMNS_MSG
 from liken.core.deduper import ThresholdDeduper
 from liken.core.registries import dedupers_registry
 from liken.exceptions import InvalidArgumentTypeError
+from liken.exceptions import InvalidArgumentValueError
 from liken.types import SimilarPairIndices
 from liken.validations import require_type
 
@@ -64,9 +67,8 @@ class _Custom(ThresholdDeduper):
         """Validate the column specification for single or compound use.
 
         A custom deduper accepts a single column label or a tuple of
-        column labels of any arity (including 1, which behaves as a
-        compound column). Every member of a tuple must be a column
-        label string.
+        column labels of any arity of 1 or more. Every member of a
+        tuple must be a column label string, and labels cannot repeat.
 
         Args:
             columns: the declared column label(s).
@@ -74,14 +76,21 @@ class _Custom(ThresholdDeduper):
         Raises:
             InvalidArgumentTypeError: if `columns` is neither a `str`
                 nor a tuple whose members are all `str`.
+            InvalidArgumentValueError: if `columns` is an empty tuple
+                or a tuple with repeated labels.
         """
         require_type("columns", columns, (str, tuple))
         if isinstance(columns, tuple):
+            if not columns:
+                raise InvalidArgumentValueError(INVALID_EMPTY_COLUMNS_MSG)
             for label in columns:
                 if not isinstance(label, str):
                     raise InvalidArgumentTypeError(
                         f"`columns` members must be of type 'str', got '{type(label).__name__}'"
                     )
+            for label, count in Counter(columns).items():
+                if count > 1:
+                    raise InvalidArgumentValueError(f"columns labels cannot be repeated. Repeated labels: '{label}'")
 
     @override
     def _gen_similarity_pairs(self, array: pa.Array | pa.Table) -> Iterator[SimilarPairIndices]:
@@ -92,7 +101,7 @@ class _Custom(ThresholdDeduper):
         column labels. A single column arrives as a `pa.Array` and
         yields a flat list of scalars.
         """
-        values: list | CustomRecords = array.to_pylist()
+        values: list = array.to_pylist()
         yield from self._pair_fn(values, *self._args, **self._kwargs)
 
     def __str__(self):
@@ -148,8 +157,8 @@ def register(f: PairGenerator) -> Callable[..., _Custom]:
 
             df = (
                 lk.dedupe(df)
-                .apply({"address": lk.pipeline().step(lk.col("address").custom_deduper(**kwargs))})
-                .drop_duplicates("address")
+                .apply({"address": custom_deduper(**kwargs)})
+                .drop_duplicates()
             )
 
         E.g. the following Custom exact string-length deduplication deduper:
@@ -167,7 +176,7 @@ def register(f: PairGenerator) -> Callable[..., _Custom]:
             df = (
                 lk.dedupe(df)
                 .apply(lk.pipeline().step(lk.col("address").eq_str_len())) # array arg implicitly passed
-                .drop_duplicates("address")
+                .drop_duplicates()
             )
 
         Before:
