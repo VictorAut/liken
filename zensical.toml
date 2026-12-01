@@ -60,7 +60,9 @@ features = [
     "navigation.top",
     "navigation.tracking",
     "navigation.footer",
+    "navigation.sections",
     "search.highlight",
+
 ]
 
 [[project.theme.palette]]

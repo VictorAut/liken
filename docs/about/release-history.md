@@ -4,7 +4,14 @@ title: Release History
 
 <!-- vale off -->
 
-## v0.16.2
+## v0.16.3 (2026-12-01)
+
+**Fixes**
+
+- Documentation typos.
+
+
+## v0.16.2 (2026-11-19)
 
 **Fixes**
 

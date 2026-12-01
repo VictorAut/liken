@@ -2,7 +2,7 @@
 title: Canonicalization
 ---
 
-??? info "TLDR?"
+??? info "TL;DR?"
 
     Swap [`.drop_duplicates()`](../reference/liken.md#liken.Dedupe.drop_duplicates) with [`.canonicalize()`](../reference/liken.md#liken.Dedupe.canonicalize) **and** [`collect()`](../reference/liken.md#liken.Dedupe.collect) the results:
 
