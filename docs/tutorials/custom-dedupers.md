@@ -4,11 +4,7 @@ title: Custom Dedupers
 
 Liken supports defining your own, custom, dedupers.
 
-Liken currently only guarantees usage of custom *single-column* dedupers. "Bringing your own deduper" comes with other [limitations](#limitations)
-
-## The Callable Contract
-
-A custom deduper is a plain Python function with a strict shape:
+A custom deduper is a plain Python function:
 
 - It receives only **one positional argument**, `array`: a *Collection* of a column's values, in DataFrame row order.
 - An arbitrary number of keyword arguments defining parameters of your function are accepted.

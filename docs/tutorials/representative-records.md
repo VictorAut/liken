@@ -1,9 +1,9 @@
 ---
-Titls: Representative Records
+title: Representative Records
 ---
 
 
-## Synthetizing Representative Records
+## Synthesizing Representative Records
 
 A canonical record can be linked to several child records. Use `.synthesize` to create a new record per canonical cluster, coalescing the values of the cluster's child records:
 
@@ -16,7 +16,7 @@ result = (
     .canonicalize(
         "email",
         keep="first",
-        source_id="uid", # `source_id` arg included
+        source_id="uid",
     )
 )
 
