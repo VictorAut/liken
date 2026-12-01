@@ -20,6 +20,12 @@ from liken.types import SimilarPairIndices
 
 
 PairGenerator: TypeAlias = Callable[[Iterable[object]], Iterable[SimilarPairIndices]]
+CustomRecords: TypeAlias = list[dict[str, Any]]
+"""Records handed to a custom deduper over a compound column.
+
+One dict per DataFrame row, in row order. Keys are the declared column
+labels; their order follows the declared tuple order.
+"""
 
 
 # CUSTOM:
