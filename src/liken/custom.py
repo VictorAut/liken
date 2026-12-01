@@ -8,6 +8,7 @@ from typing import Any
 from typing import TypeAlias
 from typing import final
 
+import pyarrow as pa
 from typing_extensions import override
 
 from liken.core.deduper import ThresholdDeduper
@@ -83,9 +84,15 @@ class _Custom(ThresholdDeduper):
                     )
 
     @override
-    def _gen_similarity_pairs(self, array) -> Iterator[SimilarPairIndices]:
-        """generator or function implementation"""
-        values: list = array.to_pylist()
+    def _gen_similarity_pairs(self, array: pa.Array | pa.Table) -> Iterator[SimilarPairIndices]:
+        """Materialise the declared column(s) and delegate to the custom fn.
+
+        A compound column arrives as a `pa.Table`; `to_pylist()` yields
+        the record contract: one dict per row, keyed by the declared
+        column labels. A single column arrives as a `pa.Array` and
+        yields a flat list of scalars.
+        """
+        values: list | CustomRecords = array.to_pylist()
         yield from self._pair_fn(values, *self._args, **self._kwargs)
 
     def __str__(self):
@@ -98,9 +105,17 @@ def register(f: PairGenerator) -> Callable[..., _Custom]:
     Custom functions can be registered for use as dedupers recognised by the
     ``Dedupe`` class. Use ``register`` as a decorator around the custom callable.
 
-    The custom callable must accept a generic array-like object representing the
-    contents of one or more DataFrame columns. The concrete column backing this
-    array is resolved only when the deduper is applied.
+    The custom callable must accept one positional argument, ``array``, the
+    records of the declared column(s), in DataFrame row order:
+
+    - a single column declares ``array`` as a flat ``list`` of scalars;
+    - a compound column declares ``array`` as a ``CustomRecords`` list:
+      one ``dict`` per row, keys equal to the declared column labels,
+      in declared tuple order.
+
+    The concrete column(s) backing the array are resolved only when the
+    deduper is applied. Columns are declared through the Dict API or the
+    Pipeline API (``lk.col(...)``).
 
     The expected function signature is:
 
@@ -116,7 +131,8 @@ def register(f: PairGenerator) -> Callable[..., _Custom]:
 
     Raises:
         InvalidArgumentTypeError: if the registered object is not callable or
-            has no inspectable signature.
+            has no inspectable signature, or if the declared ``columns``
+            specification is malformed at apply time.
         TypeError: If any positional arguments are used when calling the
             registered deduper.
 
@@ -132,7 +148,7 @@ def register(f: PairGenerator) -> Callable[..., _Custom]:
 
             df = (
                 lk.dedupe(df)
-                .apply(custom_deduper(**kwargs))
+                .apply({"address": lk.pipeline().step(lk.col("address").custom_deduper(**kwargs))})
                 .drop_duplicates("address")
             )
 
@@ -150,7 +166,7 @@ def register(f: PairGenerator) -> Callable[..., _Custom]:
 
             df = (
                 lk.dedupe(df)
-                .apply(eq_str_len()) # array arg implicitly passed
+                .apply(lk.pipeline().step(lk.col("address").eq_str_len())) # array arg implicitly passed
                 .drop_duplicates("address")
             )
 
