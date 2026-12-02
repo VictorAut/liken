@@ -41,7 +41,7 @@ nav = [
         "about/glossary.md",
         "about/release-history.md",
         "about/contributing.md",
-        "about/license.md",
+        { "License ↗" = "https://github.com/VictorAut/liken/blob/main/LICENSE" },
         { "PyPI ↗" = "https://pypi.org/project/liken/" },
         { "Github ↗" = "https://github.com/VictorAut/liken" }
     ] },
