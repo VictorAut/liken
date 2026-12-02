@@ -154,19 +154,19 @@ The two `@gmail.com` records share a canonical id; the others keep their own.
 
 ## Compound Columns
 
-A custom deduper may declare a compound column — a tuple of column labels — and receive all of them at once. The declared labels are part of the tested contract:
+A custom deduper may declare a compound column, a tuple of column labels, and receive all of them at once. The declared labels are part of the tested contract:
 
 - A **single column** hands your function a flat `list` of scalars, one entry per row.
 - A **compound column** hands your function a `list` of `dict`s: one `dict` per row, keys equal to the declared column labels, in declared tuple order. This is the [`CustomRecords`](../reference/custom.md) shape.
 
-Declare the compound column where you declare any columns — through the Dict API or a `lk.col(...)` pipeline step:
+Declare the compound column where you declare any columns: through the Dict API or a `lk.col(...)` pipeline step.
 
 ```python
 import liken as lk
 
 @lk.custom.register
 def same_city_postcode(array, *, cities: str, postcodes: str):
-    seen: dict = {}
+    seen: dict[tuple[str, str], int] = {}
     for i, row in enumerate(array):
         key = (row[cities], row[postcodes])
         if key in seen:
@@ -181,14 +181,14 @@ df = (
 )
 ```
 
-Here `array` is a `list[dict]` such as `[{"city": "leeds", "postcode": "LS1 1AA"}, ...]`. A malformed column spec fails at apply time rather than inside the backend: a non-string label (e.g. `lk.col(("city", 3))`) raises `InvalidArgumentTypeError` naming the offending type. A 1-tuple of labels is valid and behaves as a compound column, handing your function the `dict` shape rather than the flat list.
+Here `array` is a `list[dict]` such as `[{"city": "leeds", "postcode": "LS1 1AA"}, ...]`. A malformed column spec fails at apply time rather than inside the backend: a non-string label (e.g. `lk.col(("city", 3))`) raises `InvalidArgumentTypeError` naming the offending type. A 1-tuple of labels is valid and behaves as a compound column: your function receives the `dict` shape rather than the flat list.
 
-## Typing Your Custom Deduper
+## Annotate Your Custom Deduper
 
 Two public aliases describe the two ends of the contract:
 
-- `CustomRecords`, from `liken.custom` — what your function **receives** over a compound column: `list[dict[str, Any]]`, one dict per row keyed by the declared labels.
-- `SimilarPairIndices`, from `liken.types` — one yielded pair: a two-int tuple `(i, j)`.
+- `CustomRecords`, from `liken.custom`, is what your function **receives** over a compound column: `list[dict[str, Any]]`, one dict per row keyed by the declared labels.
+- `SimilarPairIndices`, from `liken.types`, is one yielded pair: a two-int tuple `(i, j)`.
 
 Annotate your function's input with the record type and its return with a `Generator` of pairs:
 
@@ -208,7 +208,7 @@ def eq_str_len(array: list[str]) -> Generator[SimilarPairIndices, None, None]:
 
 
 def same_city_postcode(array: CustomRecords) -> Generator[SimilarPairIndices, None, None]:
-    seen: dict = {}
+    seen: dict[tuple[str, str], int] = {}
     for i, row in enumerate(array):
         key = (row["city"], row["postcode"])
         if key in seen:
@@ -217,12 +217,11 @@ def same_city_postcode(array: CustomRecords) -> Generator[SimilarPairIndices, No
             seen[key] = i
 
 
-lk.custom.register(eq_str_len)  # type: ignore[arg-type]
-lk.custom.register(same_city_postcode)  # type: ignore[arg-type]
+lk.custom.register(eq_str_len)
+lk.custom.register(same_city_postcode)
 ```
 
-!!! note
-    `register`'s signature accepts any callable whose parameter is an `Iterable[object]`, so a function annotated with a narrower input type (`list[str]`, `CustomRecords`) needs the `# type: ignore[arg-type]` comment above to pass a strict type check. Registration itself is unaffected at runtime.
+`register` infers the input type from your function, so a function annotated with a narrower input type (`list[str]`, `CustomRecords`) passes a strict type check without a suppression comment.
 
 `register` also works as a decorator (as in the examples above); the functional form is shown here so the annotations are the focus.
 

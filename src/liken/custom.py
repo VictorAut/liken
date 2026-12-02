@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from functools import wraps
 from typing import Any
 from typing import TypeAlias
+from typing import TypeVar
 from typing import final
 
 import pyarrow as pa
@@ -24,7 +25,16 @@ from liken.validations import require_type
 # TYPES:
 
 
-PairGenerator: TypeAlias = Callable[[Iterable[object]], Iterable[SimilarPairIndices]]
+T = TypeVar("T")
+
+PairGenerator: TypeAlias = Callable[[T], Iterable[SimilarPairIndices]]
+"""A custom fn: input is the records of the declared column(s) (single:
+a flat list of scalars; compound: a `CustomRecords` list), return is an
+iterable of similar-pair indices. The TypeVar is inferred per call
+site, so a fn annotated with a narrower input type (e.g. `list[str]`,
+`CustomRecords`) type-checks when passed to `register` without a
+suppression comment.
+"""
 CustomRecords: TypeAlias = list[dict[str, Any]]
 """Records handed to a custom deduper over a compound column.
 
@@ -108,7 +118,7 @@ class _Custom(ThresholdDeduper):
         return self.__repr__()
 
 
-def register(f: PairGenerator) -> Callable[..., _Custom]:
+def register(f: PairGenerator[T]) -> Callable[..., _Custom]:
     """Register a custom function as a deduper.
 
     Custom functions can be registered for use as dedupers recognised by the

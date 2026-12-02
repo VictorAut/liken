@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 from collections.abc import Callable
 from collections.abc import Iterable
+from typing import TypeVar
 from typing import get_args
 
 from liken.backends.pandas.affordances import register_pd_affordances
@@ -20,6 +21,7 @@ from liken.custom import PairGenerator
 from liken.custom import register
 from liken.datasets import fake_row
 from liken.datasets import maybe_null
+from liken.types import SimilarPairIndices
 
 
 empty = inspect.Parameter.empty
@@ -75,6 +77,8 @@ def test_public_modules_are_annotated():
     assert _function_annotated(register)
 
 
-def test_pair_generator_element_type_is_object():
-    input_t = get_args(PairGenerator)[0][0]
-    assert input_t == Iterable[object]
+def test_pair_generator_contract_is_generic():
+    """Input side is the TypeVar; return side is an iterable of pair indices."""
+    input_t, return_t = get_args(PairGenerator)
+    assert isinstance(input_t[0], TypeVar)
+    assert return_t == Iterable[SimilarPairIndices]
