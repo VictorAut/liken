@@ -18,8 +18,17 @@ from liken.core.deduper import ThresholdDeduper
 from liken.core.registries import dedupers_registry
 from liken.exceptions import InvalidArgumentTypeError
 from liken.exceptions import InvalidArgumentValueError
-from liken.types import SimilarPairIndices
+from liken.types import SimilarPairIndices as SimilarPairIndices
 from liken.validations import require_type
+
+
+__all__ = [
+    "T",
+    "PairGenerator",
+    "CustomRecords",
+    "SimilarPairIndices",
+    "register",
+]
 
 
 # TYPES:
@@ -40,6 +49,14 @@ CustomRecords: TypeAlias = list[dict[str, Any]]
 
 One dict per DataFrame row, in row order. Keys are the declared column
 labels; their order follows the declared tuple order.
+"""
+
+SimilarPairIndices: TypeAlias = SimilarPairIndices
+"""One pair of similar record indices, as yielded by a custom fn.
+
+Re-exported from `liken.types`: the custom-fn contract's two annotation
+ends (`CustomRecords` received, `SimilarPairIndices` yielded) share one
+public module, and the definition keeps a single source.
 """
 
 

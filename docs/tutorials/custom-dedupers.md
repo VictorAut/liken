@@ -185,10 +185,10 @@ Here `array` is a `list[dict]` such as `[{"city": "leeds", "postcode": "LS1 1AA"
 
 ## Annotate Your Custom Deduper
 
-Two public aliases describe the two ends of the contract:
+Two public aliases in `liken.custom` describe the two ends of the contract:
 
-- `CustomRecords`, from `liken.custom`, is what your function **receives** over a compound column: `list[dict[str, Any]]`, one dict per row keyed by the declared labels.
-- `SimilarPairIndices`, from `liken.types`, is one yielded pair: a two-int tuple `(i, j)`.
+- `CustomRecords` is what your function **receives** over a compound column: `list[dict[str, Any]]`, one dict per row keyed by the declared labels.
+- `SimilarPairIndices` is one yielded pair: a two-int tuple `(i, j)`.
 
 Annotate your function's input with the record type and its return with a `Generator` of pairs:
 
@@ -196,7 +196,7 @@ Annotate your function's input with the record type and its return with a `Gener
 import liken as lk
 from collections.abc import Generator
 from liken.custom import CustomRecords
-from liken.types import SimilarPairIndices
+from liken.custom import SimilarPairIndices
 
 
 def eq_str_len(array: list[str]) -> Generator[SimilarPairIndices, None, None]:
