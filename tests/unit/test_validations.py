@@ -20,6 +20,7 @@ from liken.validations import validate_columns_arg
 from liken.validations import validate_explore_column_exists
 from liken.validations import validate_explore_columns_arg
 from liken.validations import validate_keep_arg
+from liken.validations import validate_synthesize_strategy
 from liken.validations import validate_thresholds_arg
 
 
@@ -377,3 +378,90 @@ def test_validate_keep_arg_rejects_non_str_with_type_error():
 def test_validate_keep_arg_rejects_unknown_str_with_value_error():
     with pytest.raises(ValueError):
         validate_keep_arg("middle")
+
+
+# validate_synthesize_strategy
+
+
+@pytest.mark.parametrize(
+    "strategy",
+    ["first", "last", "min", "max", "consensus", "unanimous"],
+)
+def test_validate_synthesize_strategy_accepts_bare_directives(strategy):
+    assert validate_synthesize_strategy(strategy) == strategy
+
+
+def test_validate_synthesize_strategy_passes_none_through():
+    assert validate_synthesize_strategy(None) is None
+
+
+@pytest.mark.parametrize("strategy", ["middle", "First", "", "non_null", "mean"])
+def test_validate_synthesize_strategy_rejects_unknown_directive(strategy):
+    with pytest.raises(
+        InvalidArgumentValueError,
+        match=r"`strategy` must be one of \('first', 'last', 'min', 'max', 'consensus', 'unanimous'\)",
+    ):
+        validate_synthesize_strategy(strategy)
+
+
+@pytest.mark.parametrize("strategy", [1, ("first",), ["first"], True])
+def test_validate_synthesize_strategy_rejects_wrong_type(strategy):
+    with pytest.raises(
+        InvalidArgumentTypeError,
+        match="`strategy` must be a string or a mapping of column labels to directives, got",
+    ):
+        validate_synthesize_strategy(strategy)
+
+
+def test_validate_synthesize_strategy_accepts_mapping_of_directives():
+    strategy = {"price": "max", "name": "consensus"}
+
+    assert validate_synthesize_strategy(strategy) == strategy
+
+
+def test_validate_synthesize_strategy_accepts_mapping_with_callable():
+    def pick(values):
+        return values[0]
+
+    strategy = {"name": pick}
+
+    assert validate_synthesize_strategy(strategy) == strategy
+
+
+def test_validate_synthesize_strategy_accepts_empty_mapping():
+    assert validate_synthesize_strategy({}) == {}
+
+
+def test_validate_synthesize_strategy_rejects_unknown_directive_in_mapping():
+    with pytest.raises(
+        InvalidArgumentValueError,
+        match=r"`strategy` must be one of \('first', 'last', 'min', 'max', 'consensus', 'unanimous'\)",
+    ):
+        validate_synthesize_strategy({"name": "middle"})
+
+
+@pytest.mark.parametrize("rule", [1, True, ["first"], None])
+def test_validate_synthesize_strategy_rejects_non_directive_rule(rule):
+    with pytest.raises(
+        InvalidArgumentTypeError,
+        match="Invalid synthesize rule for column 'name': expected a directive string or a callable, got",
+    ):
+        validate_synthesize_strategy({"name": rule})
+
+
+def test_validate_synthesize_strategy_rejects_non_str_key():
+    with pytest.raises(
+        InvalidArgumentTypeError,
+        match="synthesize strategy keys must be column labels, got 'int'",
+    ):
+        validate_synthesize_strategy({1: "first"})
+
+
+def test_validate_synthesize_strategy_rejects_callable_top_level():
+    """A callable must sit in a mapping value; a bare callable is a type error."""
+
+    def pick(values):
+        return values[0]
+
+    with pytest.raises(InvalidArgumentTypeError, match="`strategy` must be a string or a mapping"):
+        validate_synthesize_strategy(pick)

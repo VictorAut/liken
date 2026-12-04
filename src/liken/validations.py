@@ -15,11 +15,16 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import Literal
 from typing import TypeVar
 from typing import cast
 
+from liken.constants import INVALID_SYNTHESIZE_KEY_MSG
+from liken.constants import INVALID_SYNTHESIZE_RULE_MSG
+from liken.constants import INVALID_SYNTHESIZE_TYPE_MSG
+from liken.constants import SYNTHESIZE_DIRECTIVES
 from liken.exceptions import InvalidArgumentTypeError
 from liken.exceptions import InvalidArgumentValueError
 
@@ -27,6 +32,7 @@ from liken.exceptions import InvalidArgumentValueError
 if TYPE_CHECKING:
     from liken.core.deduper import BaseDeduper
     from liken.types import Columns
+    from liken.types import SynthesizeStrategy
 
 
 T = TypeVar("T")
@@ -221,6 +227,39 @@ def validate_keep_arg(keep: Literal["first", "last"]) -> Literal["first", "last"
     # `require_choice` returns `str`; the membership check above pins the
     # narrower `Literal` return type of this function.
     return cast("Literal['first', 'last']", require_choice("keep", keep, ("first", "last")))
+
+
+def validate_synthesize_strategy(strategy: SynthesizeStrategy | None) -> SynthesizeStrategy | None:
+    """Validates the `strategy` arg of the 'Dedupe.synthesize' method.
+
+    Accepts `None` (the default), a bare directive string applied to every
+    column, or a mapping of column labels to a directive string or a
+    callable. Column labels are resolved against the dataframe later, in the
+    backend wrappers.
+
+    Raises:
+        InvalidArgumentTypeError: if `strategy` is neither a string nor a
+            mapping, if a mapping key is not a string, or if a mapping value
+            is neither a directive string nor a callable.
+        InvalidArgumentValueError: if a directive string is not one of
+            ('first', 'last', 'min', 'max', 'consensus', 'unanimous').
+    """
+    if strategy is None:
+        return None
+    if isinstance(strategy, str):
+        # `require_choice` returns `str`; the membership check pins the
+        # narrower directive return type.
+        return cast("SynthesizeStrategy", require_choice("strategy", strategy, SYNTHESIZE_DIRECTIVES))
+    if isinstance(strategy, Mapping):
+        for label, rule in strategy.items():
+            if not isinstance(label, str):
+                raise InvalidArgumentTypeError(INVALID_SYNTHESIZE_KEY_MSG.format(type(label).__name__))
+            if isinstance(rule, str):
+                require_choice("strategy", rule, SYNTHESIZE_DIRECTIVES)
+            elif not callable(rule):
+                raise InvalidArgumentTypeError(INVALID_SYNTHESIZE_RULE_MSG.format(label, type(rule).__name__))
+        return cast("SynthesizeStrategy", strategy)
+    raise InvalidArgumentTypeError(INVALID_SYNTHESIZE_TYPE_MSG.format(type(strategy).__name__))
 
 
 def validate_strategy_arg(strategy: Literal["auto", "gram", "index"]) -> Literal["auto", "gram", "index"]:
