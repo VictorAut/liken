@@ -81,7 +81,7 @@ WARN_COL_REUSED_MSG: Final[str] = "The same 'Col' is used in more than one step;
 # synthesize strategy errors
 
 INVALID_SYNTHESIZE_STRATEGY_MSG: Final[str] = (
-    "`strategy` must be one of ('first', 'last', 'min', 'max', 'consensus', 'unanimous'), got '{}'"
+    "`strategy` must be one of " + repr(SYNTHESIZE_DIRECTIVES) + ", got '{}'"
 )
 INVALID_SYNTHESIZE_TYPE_MSG: Final[str] = (
     "`strategy` must be a string or a mapping of column labels to directives, got '{}'"

@@ -217,6 +217,8 @@ def test_matrix_synthesize_strategy_consensus_tie_breaks_to_first_occurrence(hel
         assert _values(helpers, synthesized, "name")[0] in ("ann", "bob")
     else:
         assert _values(helpers, synthesized, "name") == ["ann", "bob"]
+    # Cluster `B` is an unambiguous 2-1 majority, whatever the row order.
+    assert _values(helpers, synthesized, "name")[1] == "bob"
 
 
 def test_matrix_synthesize_strategy_unanimous_skips_nulls(helpers):

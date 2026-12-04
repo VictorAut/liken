@@ -498,6 +498,9 @@ class Dedupe:
             the dtype gate reads the dataset schema, which cannot probe
             object column values (other backends probe, so columns of
             decimals, dates or times held as python objects are accepted).
+            On polars, an explicit `"first"` strategy skips NaN like every
+            directive, while the no-argument default keeps it — the default
+            path is preserved verbatim from earlier versions.
 
         Warning:
             For Dask dataframes, this function forces the collection of data
