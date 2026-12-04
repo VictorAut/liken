@@ -3,18 +3,25 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import Self
 from typing import final
 
 import polars as pl
 import pyarrow as pa
 
+from liken.constants import INVALID_SYNTHESIZE_DTYPE_MSG
+from liken.constants import INVALID_SYNTHESIZE_RESERVED_MSG
+from liken.core.synthesize import apply_directive
+from liken.core.synthesize import resolve_synthesize_rules
 from liken.core.wrapper import DF
 from liken.core.wrapper import CanonicalIdMixin
+from liken.exceptions import InvalidArgumentValueError
 
 
 if TYPE_CHECKING:
     from liken.types import Keep
+    from liken.types import SynthesizeRule
     from liken.types import SynthesizeStrategy
 
 
@@ -66,13 +73,107 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
     # SYNTHETIC RECORD:
 
     def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> pl.DataFrame:
-        exprs = []
+        if strategy is None:
+            exprs = []
+            canonical_id = self._canonical_id
+
+            for col in self._df.columns:
+                if col == canonical_id:
+                    continue
+
+                exprs.append(pl.col(col).drop_nulls().first().alias(col))
+
+            return self._df.group_by(canonical_id).agg(exprs).sort(canonical_id)
+
+        rules = resolve_synthesize_rules(strategy, self._df.columns, self._canonical_id)
+        rules = self._check_dtypes(rules)
+
+        if any(callable(rule) for rule in rules.values()):
+            return self._synthesize_map_groups(rules)
+        return self._synthesize_exprs(rules)
+
+    def _check_dtypes(self, rules: dict[str, SynthesizeRule]) -> dict[str, SynthesizeRule]:
+        """Gate `min`/`max` dtypes; fall unhashable columns back to `first`.
+
+        `min`/`max` are valid on numeric and temporal columns; bool, string
+        and nested dtypes raise. A `Null` dtype (all-null, untyped) is
+        undecidable and does not raise. Nested dtypes are unhashable, so
+        `consensus`/`unanimous` fall back to `first` for the whole column
+        (documented).
+        """
+        adjusted: dict[str, SynthesizeRule] = {}
+        for column, rule in rules.items():
+            dtype = self._df.schema[column]
+            if rule in ("min", "max"):
+                if not (dtype.is_numeric() or dtype.is_temporal() or dtype == pl.Null):
+                    raise InvalidArgumentValueError(INVALID_SYNTHESIZE_DTYPE_MSG.format(column, dtype))
+            elif rule in ("consensus", "unanimous") and dtype.is_nested():
+                rule = "first"
+            adjusted[column] = rule
+        return adjusted
+
+    def _synthesize_exprs(self, rules: dict[str, SynthesizeRule]) -> pl.DataFrame:
+        """String directives as lazy expressions; `consensus` via window counts.
+
+        The consensus tie-break needs each value's multiplicity within its
+        cluster, so per-consensus-column count columns are added before the
+        `group_by`; they never reach the result.
+        """
+        canonical_id = self._canonical_id
+        df = self._df
+        exprs: list[pl.Expr] = []
+
+        for col, rule in rules.items():
+            if rule == "first":
+                exprs.append(pl.col(col).drop_nulls().first().alias(col))
+            elif rule == "last":
+                exprs.append(pl.col(col).drop_nulls().last().alias(col))
+            elif rule == "min":
+                exprs.append(pl.col(col).drop_nulls().min().alias(col))
+            elif rule == "max":
+                exprs.append(pl.col(col).drop_nulls().max().alias(col))
+            elif rule == "unanimous":
+                first = pl.col(col).drop_nulls().first()
+                last = pl.col(col).drop_nulls().last()
+                exprs.append(
+                    pl.when(first == last).then(first).otherwise(pl.lit(None, dtype=df.schema[col])).alias(col)
+                )
+            else:  # consensus
+                count_label = f"__liken_count_{col}__"
+                max_label = f"__liken_max_{col}__"
+                for label in (count_label, max_label):
+                    if label in df.columns:
+                        raise InvalidArgumentValueError(INVALID_SYNTHESIZE_RESERVED_MSG.format(label))
+                df = df.with_columns(
+                    pl.col(col).count().over([canonical_id, col]).alias(count_label),
+                )
+                df = df.with_columns(
+                    pl.col(count_label).max().over(canonical_id).alias(max_label),
+                )
+                exprs.append(
+                    pl.col(col)
+                    .filter(pl.col(col).is_not_null() & (pl.col(count_label) == pl.col(max_label)))
+                    .first()
+                    .alias(col)
+                )
+
+        return df.group_by(canonical_id).agg(exprs).sort(canonical_id)
+
+    def _synthesize_map_groups(self, rules: dict[str, SynthesizeRule]) -> pl.DataFrame:
+        """Callable columns force per-group python; all directives run there."""
         canonical_id = self._canonical_id
 
-        for col in self._df.columns:
-            if col == canonical_id:
-                continue
+        def fn(group: pl.DataFrame) -> pl.DataFrame:
+            row: dict[str, Any] = {}
+            for col in group.columns:
+                if col == canonical_id:
+                    row[col] = group[col][0]
+                    continue
+                rule = rules[col]
+                if callable(rule):
+                    row[col] = rule(group[col].drop_nulls())
+                else:
+                    row[col] = apply_directive(rule, group[col].drop_nulls().to_list(), None)
+            return pl.DataFrame([row], schema=group.schema)
 
-            exprs.append(pl.col(col).drop_nulls().first().alias(col))
-
-        return self._df.group_by(canonical_id).agg(exprs).sort(canonical_id)
+        return self._df.group_by(canonical_id).map_groups(fn).sort(canonical_id)
