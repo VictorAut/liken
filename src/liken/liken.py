@@ -29,6 +29,7 @@ from liken.validations import validate_columns_arg
 from liken.validations import validate_explore_column_exists
 from liken.validations import validate_explore_columns_arg
 from liken.validations import validate_keep_arg
+from liken.validations import validate_synthesize_strategy
 from liken.validations import validate_thresholds_arg
 
 
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
     from liken.types import Columns
     from liken.types import InternalDataFrame
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
     from liken.types import UserDataFrame
 
 
@@ -443,30 +445,71 @@ class Dedupe:
 
         return {cid: count for cid, count in counts.items() if count >= n}
 
-    def synthesize(self) -> UserDataFrame:
-        """Synthesizes a record combining the first instance of non null values
-        of all records associated to a canonical id.
+    def synthesize(self, strategy: SynthesizeStrategy | None = None) -> UserDataFrame:
+        """Synthesizes a record per canonical id, coalescing the values of all
+        records associated to that canonical id.
 
         The resulting "golden" record essentially contains coalesced values of
         all attributes, for the given set of associated records.
 
-        In the case of canonical records that only have one associated record,
-        they are returned as-is.
+        By default each attribute takes the `first` non-null value in row
+        order. The `strategy` argument chooses each attribute's value
+        differently: either a single directive applied to every column, or a
+        mapping of column labels to directives — named columns deviate, while
+        columns not named in the mapping keep the default `first` rule.
+
+        ```python
+        .synthesize()                                  # unchanged default
+        .synthesize(strategy="consensus")              # string → every column
+        .synthesize(strategy={"price": "max",
+                              "name": "consensus"})    # dict → per-column directives
+        ```
+
+        Args:
+            strategy: value-selection directive(s), one of:
+
+                - `"first"`: the first non-null value in row order (the default).
+                - `"last"`: the last non-null value in row order.
+                - `"min"` / `"max"`: the smallest / largest non-null value.
+                  Only valid on numeric and temporal columns (ints, floats,
+                  decimals, datetime, date, time, timedelta); any other
+                  column raises.
+                - `"consensus"`: the value agreed by the most records; a tie
+                  breaks to the earliest row-order occurrence among the most
+                  frequent. Agreement is hash equality: floats and timestamps
+                  compare exactly, with no tolerance argument.
+                - `"unanimous"`: the value only when all non-null values
+                  agree, else null. Evaluated on non-null values only:
+                  `[A, A, null]` gives `A`, `[A, B, null]` gives null.
+                - a callable: receives the column's non-null values and must
+                  return exactly one value. Returning null is allowed and
+                  yields null for that attribute. Exceptions propagate.
+
+            Columns whose values are unhashable (lists, dicts, nested types)
+            fall back to `"first"` for `"consensus"` and `"unanimous"`.
 
         Info:
-            A future version of `.synthesize` will allow for picking a chosen
-            value given a set of records. The current implementation is limited
-            to the `first` instance, but `last` will also be supported as well
-            as `min` and `max` for numerical data.
+            On Ray datasets, records are synthesized per batch, so clusters
+            spanning a batch boundary produce one synthetic record per batch.
+            On PySpark, `"consensus"`, `"unanimous"` and callables run via
+            `applyInPandas`, so the callables must be picklable. On Ray and
+            PySpark, `"first"` and `"last"` may pick values in unstable group
+            order.
 
         Warning:
-            For PySpark dataframes, Dask dataframes and Ray datasets, this
-            function forces the collection of data to the driver node.
-            Additionally, this function only supports usage with PySpark `v4`
-            and up.
+            For Dask dataframes, this function forces the collection of data
+            to the driver node. Additionally, this function only supports
+            usage with PySpark `v4` and up.
 
         Raises:
             RuntimeError: when called before `.canonicalize`.
+            InvalidArgumentTypeError: when `strategy` is neither a string nor
+                a mapping; when a mapping key is not a string; or when a
+                mapping value is neither a directive string nor a callable.
+            InvalidArgumentValueError: when a directive string is unknown;
+                when a mapping key is not a column of the dataframe or is the
+                canonical_id column; or when `"min"`/`"max"` target a column
+                that is neither numeric nor temporal.
 
         Returns:
             A dataframe of synthesized records.
@@ -475,9 +518,11 @@ class Dedupe:
         if not self.has_been_canonicalized:
             raise RuntimeError("No canonical_id found. Run `.canonicalize()` first.")
 
+        strategy = validate_synthesize_strategy(strategy)
+
         wdf: DF = wrap(self._df, None, canonical_id=self._canonical_id)
 
-        return wdf.synthesize_record()
+        return wdf.synthesize_record(strategy)
 
     def collect(self) -> UserDataFrame:
         """Collect canonicalization results and returns the dataframe."""

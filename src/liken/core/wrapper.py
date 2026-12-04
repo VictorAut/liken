@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     import pyarrow as pa
 
     from liken.types import Columns
+    from liken.types import SynthesizeStrategy
 
 
 # TYPES
@@ -76,7 +77,7 @@ class DF(Generic[D]):
         """Convenience method"""
         return self.get_array(self._canonical_id)
 
-    def synthesize_record(self) -> D:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> D:
         raise NotImplementedError
 
 

@@ -15,6 +15,7 @@ from liken.core.wrapper import CanonicalIdMixin
 
 if TYPE_CHECKING:
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -63,7 +64,7 @@ class PandasDF(DF[pd.DataFrame], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> pd.DataFrame:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> pd.DataFrame:
         def _first_non_null(series: pd.Series):
             non_null = series.dropna()
             return non_null.iloc[0] if not non_null.empty else pd.NA

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from ray.data import Dataset as RayDataset
 
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -118,10 +119,12 @@ class RayDF(DF["RayDataset"], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self):
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None):
         canonical_id = self._canonical_id
 
         def fn(df: pd.DataFrame):
             return df.groupby(canonical_id, as_index=False).first()
 
-        return self._df.map_batches(fn, batch_format="pandas")
+        # Ray stubs reject an annotated wrapper method's batch callable;
+        # targeted ignore, house precedent for ray stub gaps.
+        return self._df.map_batches(fn, batch_format="pandas")  # type: ignore[arg-type]

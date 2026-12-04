@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     import modin.pandas as mpd
 
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -70,7 +71,7 @@ class ModinDF(DF["mpd.DataFrame"], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> mpd.DataFrame:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> mpd.DataFrame:
         def _first_non_null(series):
             non_null = series.dropna()
             return non_null.iloc[0] if not non_null.empty else None

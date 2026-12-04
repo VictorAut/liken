@@ -116,6 +116,43 @@ def test_synthesize_before_canonicalize_raises():
         dedupe.synthesize()
 
 
+# synthesize strategy
+
+
+def _canonicalized():
+    df = pd.DataFrame({"a": ["x", "x", "y"], "b": [1, 2, 3]})
+
+    return Dedupe(df).apply(lk.exact()).canonicalize("a")
+
+
+@pytest.mark.parametrize("strategy", [1, ("first",), True])
+def test_synthesize_rejects_non_str_non_mapping_strategy(strategy):
+    with pytest.raises(
+        InvalidArgumentTypeError,
+        match="`strategy` must be a string or a mapping of column labels to directives",
+    ):
+        _canonicalized().synthesize(strategy=strategy)
+
+
+def test_synthesize_rejects_unknown_directive():
+    with pytest.raises(InvalidArgumentValueError, match="`strategy` must be one of"):
+        _canonicalized().synthesize(strategy="middle")
+
+
+def test_synthesize_rejects_non_directive_rule_in_mapping():
+    with pytest.raises(InvalidArgumentTypeError, match="Invalid synthesize rule for column 'b'"):
+        _canonicalized().synthesize(strategy={"b": 5})
+
+
+def test_synthesize_default_strategy_behaves_as_first():
+    dedupe = _canonicalized()
+
+    result = dedupe.synthesize()
+
+    assert list(result["a"]) == ["x", "y"]
+    assert list(result["b"]) == [1, 3]
+
+
 def test_canonicals_before_canonicalize_raises(dataframe):
     dedupe = Dedupe(dataframe)
     with pytest.raises(RuntimeError, match="No canonical_id counts found"):

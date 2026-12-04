@@ -16,6 +16,7 @@ from liken.core.wrapper import CanonicalIdMixin
 
 if TYPE_CHECKING:
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -89,7 +90,7 @@ class ArrowDF(DF[pa.Table], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> pa.Table:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> pa.Table:
         df = self._df
         canonical_id = self._canonical_id
         canonical = df.column(canonical_id)

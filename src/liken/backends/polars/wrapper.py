@@ -15,6 +15,7 @@ from liken.core.wrapper import CanonicalIdMixin
 
 if TYPE_CHECKING:
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -64,7 +65,7 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> pl.DataFrame:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> pl.DataFrame:
         exprs = []
         canonical_id = self._canonical_id
 

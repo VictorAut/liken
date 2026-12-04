@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from pyspark.sql.types import StructType
 
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
 
     SparkObject: TypeAlias = DataFrame | RDD[Row]
 
@@ -184,7 +185,7 @@ class PysparkDF(DF["SparkObject"], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> DataFrame:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> DataFrame:
         """TODO
         warn that everything is returned to driver node!
         """

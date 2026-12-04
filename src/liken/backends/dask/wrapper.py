@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     import dask.dataframe as dd
 
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -103,7 +104,7 @@ class DaskDF(DF["dd.DataFrame"], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> dd.DataFrame:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> dd.DataFrame:
 
         def _first_non_null(series):
             non_null = series.dropna()
