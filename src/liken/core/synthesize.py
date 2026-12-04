@@ -165,13 +165,20 @@ def _series_hashable(series: pd.Series) -> bool:
     """Whether every non-null value of the series is hashable.
 
     Typed dtypes hold hashable scalars; object dtype may hold lists, dicts
-    and other unhashables, so those values are probed.
+    and other unhashables, so those values are probed. Arrow-backed columns
+    surface nested arrow types as pandas `ArrowDtype` (ray batches deliver
+    them this way), which also hold unhashable values, so they are probed
+    too. pandas <2 has no `ArrowDtype` and cannot hold these columns.
     """
+    import pandas as pd
     import pandas.api.types as pdt
 
-    if not pdt.is_object_dtype(series.dtype):
-        return True
-    return values_hashable(series.dropna())
+    if pdt.is_object_dtype(series.dtype):
+        return values_hashable(series.dropna())
+    arrow_dtype = getattr(pd, "ArrowDtype", None)
+    if arrow_dtype is not None and isinstance(series.dtype, arrow_dtype):
+        return values_hashable(series.dropna())
+    return True
 
 
 def synthesize_pandas_frame(

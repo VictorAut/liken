@@ -93,6 +93,28 @@ def test_object_values_allow_min_max_scans_every_value(values, allowed):
     assert _object_values_allow_min_max(pd.Series(values, dtype=object)) is allowed
 
 
+# HASHABILITY PROBE (consensus/unanimous fallback):
+
+
+def test_series_hashable_probes_arrow_backed_nested_columns():
+    """Arrow-backed nested columns hold unhashable values, so they are probed.
+
+    Ray batches deliver list columns as pandas `ArrowDtype`, not object
+    dtype; the probe must not short-circuit on the dtype alone.
+    """
+    if getattr(pd, "ArrowDtype", None) is None:  # pandas <2 cannot hold these columns
+        pytest.skip("pandas has no ArrowDtype")
+
+    import pyarrow as pa
+
+    from liken.core.synthesize import _series_hashable
+
+    lists = pd.Series([["x"], ["y"]], dtype=pd.ArrowDtype(pa.list_(pa.string())))
+
+    assert _series_hashable(lists) is False
+    assert _series_hashable(pd.Series([1, 2], dtype="int64[pyarrow]")) is True
+
+
 # POLARS OBJECT DTYPE (unhashable fallback):
 
 
