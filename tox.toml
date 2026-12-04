@@ -124,6 +124,10 @@ commands = [
 # tests lowest backend version + lowest compatible python version
 # and, highest backend version + highest compatible python version
 # e.g. pandas 1.5.3 with py3.11; pandas 3 with py3.15
+#
+# polars 1.x is broken on python 3.15 (runtime abi3 wheels: e.g. Series
+# `drop_nulls` returns None), and the unit suite runs the polars tests in
+# every env, so the py3.15 envs pin polars 2.x instead.
 
 
 # PANDAS
@@ -191,7 +195,7 @@ commands_pre = [
         "pip",
         "install",
         "pandas",
-        "polars==1.35.2",
+        "polars==2.2.0",
         "pyarrow==26.0.0",
         "typing-extensions==4.15.0",
         "rapidfuzz==3.14.6",
@@ -367,7 +371,7 @@ commands_pre = [
         "install",
         "pyarrow",
         "pandas==3.0.6",
-        "polars==1.35.2",
+        "polars==2.2.0",
         "typing-extensions==4.15.0",
         "rapidfuzz==3.14.6",
         "scikit-learn==1.9.1",
@@ -455,7 +459,7 @@ commands_pre = [
         "install",
         "pyspark",
         "pandas==3.0.6",
-        "polars==1.35.2",
+        "polars==2.2.0",
         "pyarrow==26.0.0",
         "typing-extensions==4.15.0",
         "rapidfuzz==3.14.6",
@@ -547,7 +551,7 @@ commands_pre = [
         "dask[dataframe]",
         "distributed",
         "pandas==3.0.6",
-        "polars==1.35.2",
+        "polars==2.2.0",
         "pyarrow==26.0.0",
         "typing-extensions==4.15.0",
         "rapidfuzz==3.14.6",
