@@ -10,13 +10,18 @@ from typing import final
 import pyarrow as pa
 from typing_extensions import override
 
+from liken.constants import INVALID_SYNTHESIZE_DTYPE_MSG
+from liken.core.synthesize import resolve_synthesize_rules
+from liken.core.synthesize import synthesize_pandas_frame
 from liken.core.wrapper import DF
 from liken.core.wrapper import CanonicalIdMixin
+from liken.exceptions import InvalidArgumentValueError
 
 
 if TYPE_CHECKING:
     from collections.abc import Hashable
 
+    import pandas as pd
     from pyspark.rdd import RDD
     from pyspark.sql import DataFrame
     from pyspark.sql import Row
@@ -24,6 +29,7 @@ if TYPE_CHECKING:
     from pyspark.sql.types import StructType
 
     from liken.types import Keep
+    from liken.types import SynthesizeRule
     from liken.types import SynthesizeStrategy
 
     SparkObject: TypeAlias = DataFrame | RDD[Row]
@@ -193,16 +199,68 @@ class PysparkDF(DF["SparkObject"], CanonicalIdMixin):
         from pyspark.sql import functions
 
         df: DataFrame = self._df.toDF()
-        exprs = []
-
         canonical_id = self._canonical_id
-        for col in df.columns:
-            if col == canonical_id:
-                continue
 
-            exprs.append(functions.first(functions.col(col), ignorenulls=True).alias(col))
+        if strategy is None:
+            exprs = []
+            for col in df.columns:
+                if col == canonical_id:
+                    continue
+                exprs.append(functions.first(functions.col(col), ignorenulls=True).alias(col))
+            return df.groupBy(canonical_id).agg(*exprs).orderBy(canonical_id)
 
+        rules = resolve_synthesize_rules(strategy, df.columns, canonical_id)
+        self._check_min_max_dtypes(df, rules)
+
+        # `consensus`, `unanimous` and callables need per-group python: they
+        # run via `applyInPandas`, so their callables must be picklable
+        # (documented). `first`/`last`/`min`/`max` stay lazy expressions.
+        if any(callable(rule) or rule in ("consensus", "unanimous") for rule in rules.values()):
+            return self._synthesize_apply_in_pandas(df, rules)
+
+        exprs = []
+        for col, rule in rules.items():
+            if rule == "first":
+                exprs.append(functions.first(functions.col(col), ignorenulls=True).alias(col))
+            elif rule == "last":
+                exprs.append(functions.last(functions.col(col), ignorenulls=True).alias(col))
+            elif rule == "min":
+                exprs.append(functions.min(functions.col(col)).alias(col))
+            else:  # max
+                exprs.append(functions.max(functions.col(col)).alias(col))
         return df.groupBy(canonical_id).agg(*exprs).orderBy(canonical_id)
+
+    def _synthesize_apply_in_pandas(self, df: DataFrame, rules: dict[str, SynthesizeRule]) -> DataFrame:
+        """Per-group pandas synthesis; the group's schema fixes the output."""
+        canonical_id = self._canonical_id
+        columns = df.columns
+
+        def fn(pdf: pd.DataFrame) -> pd.DataFrame:
+            result = synthesize_pandas_frame(pdf, canonical_id, rules, missing=None)
+            # applyInPandas maps the returned frame onto the schema by
+            # position, so restore the wrapped frame's column order.
+            return result[columns]
+
+        return df.groupBy(canonical_id).applyInPandas(fn, df.schema).orderBy(canonical_id)
+
+    def _check_min_max_dtypes(self, df: DataFrame, rules: dict[str, SynthesizeRule]) -> None:
+        """Raise when `min`/`max` target a non-numeric, non-temporal column.
+
+        Runs eagerly, at synthesis time, before the lazy plan is returned.
+        `NullType` (all-null, untyped) is undecidable and does not raise.
+        """
+        # lazy
+        import pyspark.sql.types as T
+
+        for column, rule in rules.items():
+            if rule not in ("min", "max"):
+                continue
+            spark_type = df.schema[column].dataType
+            if isinstance(spark_type, T.NullType):
+                continue
+            if isinstance(spark_type, (T.NumericType, T.DateType, T.TimestampType, T.TimestampNTZType)):
+                continue
+            raise InvalidArgumentValueError(INVALID_SYNTHESIZE_DTYPE_MSG.format(column, spark_type))
 
 
 @final

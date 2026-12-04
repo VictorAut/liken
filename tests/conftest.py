@@ -181,7 +181,7 @@ class Helpers:
             return [self._pandas_missing_to_none(v) for v in list(df[col])]
 
         if self.backend == "ray":
-            return [row[col] for row in df.take_all()]
+            return [self._pandas_missing_to_none(row[col]) for row in df.take_all()]
 
         if self.backend == "dask":
             import dask.dataframe as dd

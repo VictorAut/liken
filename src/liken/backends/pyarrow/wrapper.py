@@ -12,6 +12,7 @@ import pyarrow as pa
 from liken.constants import INVALID_SYNTHESIZE_DTYPE_MSG
 from liken.core.missing import is_missing
 from liken.core.synthesize import apply_directive
+from liken.core.synthesize import arrow_type_allows_min_max
 from liken.core.synthesize import resolve_synthesize_rules
 from liken.core.wrapper import DF
 from liken.core.wrapper import CanonicalIdMixin
@@ -147,7 +148,7 @@ class ArrowDF(DF[pa.Table], CanonicalIdMixin):
             if rule not in ("min", "max"):
                 continue
             arrow_type = self._df.column(column).type
-            if _type_allows_min_max(arrow_type):
+            if arrow_type_allows_min_max(arrow_type):
                 continue
             raise InvalidArgumentValueError(INVALID_SYNTHESIZE_DTYPE_MSG.format(column, arrow_type))
 
@@ -161,16 +162,6 @@ def _rule_function(rule: SynthesizeRule) -> Callable[[list[object]], object]:
         return apply_directive(rule, values, None)
 
     return fn
-
-
-def _type_allows_min_max(arrow_type: pa.DataType) -> bool:
-    if pa.types.is_null(arrow_type):
-        return True  # undecidable
-    if pa.types.is_boolean(arrow_type):
-        return False
-    if pa.types.is_integer(arrow_type) or pa.types.is_floating(arrow_type) or pa.types.is_decimal(arrow_type):
-        return True
-    return pa.types.is_temporal(arrow_type)
 
 
 def _first_non_null(values: list[Any], indices: list[int]) -> Any:

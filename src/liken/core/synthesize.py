@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pyarrow as pa
+
 from liken.constants import INVALID_SYNTHESIZE_COLUMN_MSG
 from liken.constants import INVALID_SYNTHESIZE_DTYPE_MSG
 from liken.core.missing import is_missing
@@ -225,3 +227,18 @@ def _object_values_allow_min_max(series: pd.Series) -> bool:
             continue
         return not isinstance(value, (bool, str, bytes, list, tuple, dict, set, frozenset))
     return True
+
+
+def arrow_type_allows_min_max(arrow_type: pa.DataType) -> bool:
+    """Whether an arrow type is numeric or temporal, for the `min`/`max` gate.
+
+    Null type (all-null, untyped) is undecidable and does not raise; bool,
+    string and nested types raise.
+    """
+    if pa.types.is_null(arrow_type):
+        return True
+    if pa.types.is_boolean(arrow_type):
+        return False
+    if pa.types.is_integer(arrow_type) or pa.types.is_floating(arrow_type) or pa.types.is_decimal(arrow_type):
+        return True
+    return pa.types.is_temporal(arrow_type)
