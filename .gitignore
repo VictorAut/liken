@@ -1,5 +1,4 @@
 .cache/*
-.claude/*
 .dev/*
 
 **.local*
@@ -15,7 +14,5 @@ htmlcov/
 coverage.*
 
 site/
-
-.memsearch
 
 scripts/**/results/
