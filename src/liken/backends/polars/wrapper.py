@@ -198,6 +198,9 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
                     # back to `first` for the group (documented).
                     rule = "first"
                 row[col] = apply_directive(rule, values, None)
-            return pl.DataFrame([row], schema=group.schema)
+            # Row-wise construction with an Object dtype in the schema
+            # panics on the polars floor (0.20.4); per-column Series
+            # construction works from the floor to the latest.
+            return pl.DataFrame({col: pl.Series(col, [row[col]], dtype=group.schema[col]) for col in group.columns})
 
         return df.group_by(canonical_id).map_groups(fn).sort(canonical_id)
