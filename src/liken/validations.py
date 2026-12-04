@@ -23,6 +23,7 @@ from typing import cast
 
 from liken.constants import INVALID_SYNTHESIZE_KEY_MSG
 from liken.constants import INVALID_SYNTHESIZE_RULE_MSG
+from liken.constants import INVALID_SYNTHESIZE_STRATEGY_MSG
 from liken.constants import INVALID_SYNTHESIZE_TYPE_MSG
 from liken.constants import SYNTHESIZE_DIRECTIVES
 from liken.exceptions import InvalidArgumentTypeError
@@ -247,17 +248,18 @@ def validate_synthesize_strategy(strategy: SynthesizeStrategy | None) -> Synthes
     if strategy is None:
         return None
     if isinstance(strategy, str):
-        # `require_choice` returns `str`; the membership check pins the
-        # narrower directive return type.
-        return cast("SynthesizeStrategy", require_choice("strategy", strategy, SYNTHESIZE_DIRECTIVES))
+        if strategy not in SYNTHESIZE_DIRECTIVES:
+            raise InvalidArgumentValueError(INVALID_SYNTHESIZE_STRATEGY_MSG.format(strategy))
+        return cast("SynthesizeStrategy", strategy)
     if isinstance(strategy, Mapping):
         for label, rule in strategy.items():
             if not isinstance(label, str):
                 raise InvalidArgumentTypeError(INVALID_SYNTHESIZE_KEY_MSG.format(type(label).__name__))
             if isinstance(rule, str):
-                require_choice("strategy", rule, SYNTHESIZE_DIRECTIVES)
+                if rule not in SYNTHESIZE_DIRECTIVES:
+                    raise InvalidArgumentValueError(INVALID_SYNTHESIZE_RULE_MSG.format(label, rule))
             elif not callable(rule):
-                raise InvalidArgumentTypeError(INVALID_SYNTHESIZE_RULE_MSG.format(label, type(rule).__name__))
+                raise InvalidArgumentTypeError(INVALID_SYNTHESIZE_RULE_MSG.format(label, rule))
         return cast("SynthesizeStrategy", strategy)
     raise InvalidArgumentTypeError(INVALID_SYNTHESIZE_TYPE_MSG.format(type(strategy).__name__))
 

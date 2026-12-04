@@ -151,6 +151,16 @@ def apply_directive(directive: str, values: list[Any], missing: object) -> objec
     raise AssertionError(f"unhandled synthesize directive: {directive!r}")
 
 
+def values_hashable(values: Iterable[object]) -> bool:
+    """Whether every value is hashable."""
+    for value in values:
+        try:
+            hash(value)
+        except TypeError:
+            return False
+    return True
+
+
 def _series_hashable(series: pd.Series) -> bool:
     """Whether every non-null value of the series is hashable.
 
@@ -161,12 +171,7 @@ def _series_hashable(series: pd.Series) -> bool:
 
     if not pdt.is_object_dtype(series.dtype):
         return True
-    for value in series.dropna():
-        try:
-            hash(value)
-        except TypeError:
-            return False
-    return True
+    return values_hashable(series.dropna())
 
 
 def synthesize_pandas_frame(
@@ -222,10 +227,17 @@ def _pandas_dtype_allows_min_max(dtype: Any, series: pd.Series) -> bool:
 
 
 def _object_values_allow_min_max(series: pd.Series) -> bool:
+    """Every non-missing value must be orderable for `min`/`max`.
+
+    Scans the whole column: a heterogeneous object column must not pass on
+    its first value and then fail deep inside `min()` with a bare
+    `TypeError`.
+    """
     for value in series:
         if is_missing(value):
             continue
-        return not isinstance(value, (bool, str, bytes, list, tuple, dict, set, frozenset))
+        if isinstance(value, (bool, complex, str, bytes, list, tuple, dict, set, frozenset)):
+            return False
     return True
 
 

@@ -258,7 +258,10 @@ class PysparkDF(DF["SparkObject"], CanonicalIdMixin):
             spark_type = df.schema[column].dataType
             if isinstance(spark_type, T.NullType):
                 continue
-            if isinstance(spark_type, (T.NumericType, T.DateType, T.TimestampType, T.TimestampNTZType)):
+            if isinstance(
+                spark_type,
+                (T.NumericType, T.DateType, T.TimestampType, T.TimestampNTZType, T.DayTimeIntervalType),
+            ):
                 continue
             raise InvalidArgumentValueError(INVALID_SYNTHESIZE_DTYPE_MSG.format(column, spark_type))
 

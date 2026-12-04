@@ -14,6 +14,7 @@ from liken.constants import INVALID_SYNTHESIZE_DTYPE_MSG
 from liken.constants import INVALID_SYNTHESIZE_RESERVED_MSG
 from liken.core.synthesize import apply_directive
 from liken.core.synthesize import resolve_synthesize_rules
+from liken.core.synthesize import values_hashable
 from liken.core.wrapper import DF
 from liken.core.wrapper import CanonicalIdMixin
 from liken.exceptions import InvalidArgumentValueError
@@ -87,10 +88,22 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
 
         rules = resolve_synthesize_rules(strategy, self._df.columns, self._canonical_id)
         rules = self._check_dtypes(rules)
+        df = self._drop_nans(self._df)
 
         if any(callable(rule) for rule in rules.values()):
-            return self._synthesize_map_groups(rules)
-        return self._synthesize_exprs(rules)
+            return self._synthesize_map_groups(df, rules)
+        return self._synthesize_exprs(df, rules)
+
+    @staticmethod
+    def _drop_nans(df: pl.DataFrame) -> pl.DataFrame:
+        """NaN is one missing class with null; the strategy paths drop both.
+
+        The default path is untouched, so its regression behaviour holds.
+        """
+        float_columns = [column for column, dtype in df.schema.items() if dtype.is_float()]
+        if not float_columns:
+            return df
+        return df.with_columns(*(pl.col(column).fill_nan(None) for column in float_columns))
 
     def _check_dtypes(self, rules: dict[str, SynthesizeRule]) -> dict[str, SynthesizeRule]:
         """Gate `min`/`max` dtypes; fall unhashable columns back to `first`.
@@ -112,7 +125,7 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
             adjusted[column] = rule
         return adjusted
 
-    def _synthesize_exprs(self, rules: dict[str, SynthesizeRule]) -> pl.DataFrame:
+    def _synthesize_exprs(self, df: pl.DataFrame, rules: dict[str, SynthesizeRule]) -> pl.DataFrame:
         """String directives as lazy expressions; `consensus` via window counts.
 
         The consensus tie-break needs each value's multiplicity within its
@@ -120,7 +133,6 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
         `group_by`; they never reach the result.
         """
         canonical_id = self._canonical_id
-        df = self._df
         exprs: list[pl.Expr] = []
 
         for col, rule in rules.items():
@@ -133,10 +145,17 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
             elif rule == "max":
                 exprs.append(pl.col(col).drop_nulls().max().alias(col))
             elif rule == "unanimous":
-                first = pl.col(col).drop_nulls().first()
-                last = pl.col(col).drop_nulls().last()
+                # A cluster agrees when its non-missing values have exactly
+                # one distinct value; a count window, not first==last, so
+                # sandwich patterns like [A, B, A] stay unanimous-null.
+                distinct_label = f"__liken_distinct_{col}__"
+                if distinct_label in df.columns:
+                    raise InvalidArgumentValueError(INVALID_SYNTHESIZE_RESERVED_MSG.format(distinct_label))
+                df = df.with_columns(
+                    pl.col(col).drop_nulls().n_unique().over(canonical_id).alias(distinct_label),
+                )
                 exprs.append(
-                    pl.when(first == last).then(first).otherwise(pl.lit(None, dtype=df.schema[col])).alias(col)
+                    pl.col(col).filter(pl.col(col).is_not_null() & (pl.col(distinct_label) == 1)).first().alias(col)
                 )
             else:  # consensus
                 count_label = f"__liken_count_{col}__"
@@ -159,7 +178,7 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
 
         return df.group_by(canonical_id).agg(exprs).sort(canonical_id)
 
-    def _synthesize_map_groups(self, rules: dict[str, SynthesizeRule]) -> pl.DataFrame:
+    def _synthesize_map_groups(self, df: pl.DataFrame, rules: dict[str, SynthesizeRule]) -> pl.DataFrame:
         """Callable columns force per-group python; all directives run there."""
         canonical_id = self._canonical_id
 
@@ -172,8 +191,13 @@ class PolarsDF(DF[pl.DataFrame], CanonicalIdMixin):
                 rule = rules[col]
                 if callable(rule):
                     row[col] = rule(group[col].drop_nulls())
-                else:
-                    row[col] = apply_directive(rule, group[col].drop_nulls().to_list(), None)
+                    continue
+                values = group[col].drop_nulls().to_list()
+                if rule in ("consensus", "unanimous") and not values_hashable(values):
+                    # Object dtype can hold unhashable python values; fall
+                    # back to `first` for the group (documented).
+                    rule = "first"
+                row[col] = apply_directive(rule, values, None)
             return pl.DataFrame([row], schema=group.schema)
 
-        return self._df.group_by(canonical_id).map_groups(fn).sort(canonical_id)
+        return df.group_by(canonical_id).map_groups(fn).sort(canonical_id)

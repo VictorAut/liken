@@ -435,7 +435,8 @@ def test_validate_synthesize_strategy_accepts_empty_mapping():
 def test_validate_synthesize_strategy_rejects_unknown_directive_in_mapping():
     with pytest.raises(
         InvalidArgumentValueError,
-        match=r"`strategy` must be one of \('first', 'last', 'min', 'max', 'consensus', 'unanimous'\)",
+        match="Invalid synthesize rule for column 'name': expected one of "
+        r"\('first', 'last', 'min', 'max', 'consensus', 'unanimous'\) or a callable, got 'middle'",
     ):
         validate_synthesize_strategy({"name": "middle"})
 
@@ -444,7 +445,7 @@ def test_validate_synthesize_strategy_rejects_unknown_directive_in_mapping():
 def test_validate_synthesize_strategy_rejects_non_directive_rule(rule):
     with pytest.raises(
         InvalidArgumentTypeError,
-        match="Invalid synthesize rule for column 'name': expected a directive string or a callable, got",
+        match="Invalid synthesize rule for column 'name': expected one of",
     ):
         validate_synthesize_strategy({"name": rule})
 

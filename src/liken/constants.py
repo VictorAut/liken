@@ -88,7 +88,8 @@ INVALID_SYNTHESIZE_TYPE_MSG: Final[str] = (
 )
 INVALID_SYNTHESIZE_KEY_MSG: Final[str] = "synthesize strategy keys must be column labels, got '{}'"
 INVALID_SYNTHESIZE_RULE_MSG: Final[str] = (
-    "Invalid synthesize rule for column '{}': expected a directive string or a callable, got '{}'"
+    "Invalid synthesize rule for column '{}': expected one of ('first', 'last', 'min', 'max', 'consensus',"
+    " 'unanimous') or a callable, got {!r}"
 )
 INVALID_SYNTHESIZE_COLUMN_MSG: Final[str] = (
     "Invalid synthesize column '{}': unknown column label, or the canonical_id column which cannot be synthesized"
@@ -97,7 +98,7 @@ INVALID_SYNTHESIZE_DTYPE_MSG: Final[str] = (
     "Invalid synthesize strategy for column '{}': 'min' and 'max' require a numeric or temporal column, got '{}'"
 )
 INVALID_SYNTHESIZE_RESERVED_MSG: Final[str] = (
-    "Invalid synthesize column '{}': labels starting with '__liken_' are reserved for liken internal use"
+    "Invalid synthesize column '{}': the label collides with a liken internal synthesize helper column"
 )
 
 # fmt: on

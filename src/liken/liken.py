@@ -494,7 +494,10 @@ class Dedupe:
             On PySpark, `"consensus"`, `"unanimous"` and callables run via
             `applyInPandas`, so the callables must be picklable. On Ray and
             PySpark, `"first"` and `"last"` may pick values in unstable group
-            order.
+            order. On Ray, `"min"` and `"max"` raise on object-dtype columns:
+            the dtype gate reads the dataset schema, which cannot probe
+            object column values (other backends probe, so columns of
+            decimals, dates or times held as python objects are accepted).
 
         Warning:
             For Dask dataframes, this function forces the collection of data

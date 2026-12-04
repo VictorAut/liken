@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import pandas as pd
 import pytest
 
 from liken.constants import CANONICAL_ID
+from liken.core.synthesize import _object_values_allow_min_max
 from liken.core.synthesize import resolve_synthesize_rules
 from liken.exceptions import InvalidArgumentValueError
 
@@ -66,3 +68,68 @@ def test_resolve_synthesize_rules_rejects_the_canonical_column():
         match=f"Invalid synthesize column '{CANONICAL_ID}': unknown column label, or the canonical_id column",
     ):
         resolve_synthesize_rules({CANONICAL_ID: "max"}, ["uid", "address"], CANONICAL_ID)
+
+
+# OBJECT-DTYPE PROBE (min/max gate):
+
+
+@pytest.mark.parametrize(
+    "values, allowed",
+    [
+        ([1, 2.5], True),
+        ([None, 3], True),
+        ([], True),
+        ([1, "a"], False),  # heterogeneous: the string must be seen, not just the first value
+        (["a"], False),
+        (["a", 1], False),
+        ([True, 1], False),
+        ([complex(1, 2)], False),
+        ([[1]], False),
+        ([{"a": 1}], False),
+        ([b"x"], False),
+    ],
+)
+def test_object_values_allow_min_max_scans_every_value(values, allowed):
+    assert _object_values_allow_min_max(pd.Series(values, dtype=object)) is allowed
+
+
+# POLARS OBJECT DTYPE (unhashable fallback):
+
+
+def test_polars_consensus_falls_back_to_first_on_object_columns():
+    pl = pytest.importorskip("polars")
+    from liken.backends.polars.wrapper import PolarsDF
+
+    df = pl.DataFrame(
+        [
+            pl.Series("canonical_id", [0, 0, 1], dtype=pl.Int64),
+            pl.Series("obj", [1, 2, 3], dtype=pl.Object),
+        ]
+    )
+
+    result = PolarsDF(df, canonical_id="canonical_id").synthesize_record(strategy={"obj": "consensus"})
+
+    assert result.get_column("obj").to_list() == [1, 3]
+
+
+def test_polars_unhashable_object_values_fall_back_to_first_with_callables():
+    """A callable forces the python path; unhashable object values fall back.
+
+    Without the fallback the hash-counting would raise a bare `TypeError`.
+    """
+    pl = pytest.importorskip("polars")
+    from liken.backends.polars.wrapper import PolarsDF
+
+    df = pl.DataFrame(
+        [
+            pl.Series("canonical_id", [0, 0, 1], dtype=pl.Int64),
+            pl.Series("obj", [[1], [2], [3]], dtype=pl.Object),
+            pl.Series("name", ["a", "b", "c"], dtype=pl.String),
+        ]
+    )
+
+    result = PolarsDF(df, canonical_id="canonical_id").synthesize_record(
+        strategy={"obj": "consensus", "name": lambda values: values[0]}
+    )
+
+    assert result.get_column("obj").to_list() == [[1], [3]]
