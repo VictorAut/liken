@@ -4,6 +4,15 @@ title: Release History
 
 <!-- vale off -->
 
+## Unreleased
+
+**Features**
+
+- `.synthesize` accepts a `strategy` argument that picks each column's
+  value: `first`, `last`, `min`, `max`, `consensus`, `unanimous`, or a
+  callable — globally or per column.
+
+
 ## v0.16.3 (2026-12-01)
 
 **Fixes**

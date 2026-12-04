@@ -85,7 +85,7 @@ Three methods pull data to the driver, so they trigger a collect on the distribu
 
 - `canonicalize()` with no `source_id`. Computing the auto-increment ids requires the whole frame's row positions.
 - `canonicals()` counts clusters by materialising the canonical ids. On PySpark this needs Spark 4 or above, as documented on the method.
-- `synthesize()` builds the synthetic records from collected clusters.
+- `synthesize()` builds the synthetic records from the canonicalized frame. On dask it collects the whole frame to the driver. On ray and pyspark the default runs on the workers; a `strategy` using `consensus`, `unanimous` or a callable moves each cluster to a worker (`applyInPandas` on pyspark) or processes it per batch (ray), and `first`/`last` may pick values in unstable group order there.
 
 Passing an existing id column (`canonicalize(source_id="uid")`) avoids the auto-increment collect on dask and ray.
 
