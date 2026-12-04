@@ -18,6 +18,10 @@ if TYPE_CHECKING:
     from liken.types import Keep
     from liken.types import SynthesizeStrategy
 
+from liken.core.synthesize import check_pandas_min_max_dtypes
+from liken.core.synthesize import resolve_synthesize_rules
+from liken.core.synthesize import synthesize_pandas_frame
+
 
 @final
 class ModinDF(DF["mpd.DataFrame"], CanonicalIdMixin):
@@ -72,8 +76,15 @@ class ModinDF(DF["mpd.DataFrame"], CanonicalIdMixin):
     # SYNTHETIC RECORD:
 
     def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> mpd.DataFrame:
-        def _first_non_null(series):
-            non_null = series.dropna()
-            return non_null.iloc[0] if not non_null.empty else None
+        if strategy is None:
 
-        return self._df.groupby(self._canonical_id, as_index=False).agg(_first_non_null)
+            def _first_non_null(series):
+                non_null = series.dropna()
+                return non_null.iloc[0] if not non_null.empty else None
+
+            return self._df.groupby(self._canonical_id, as_index=False).agg(_first_non_null)
+
+        rules = resolve_synthesize_rules(strategy, list(self._df.columns), self._canonical_id)
+        check_pandas_min_max_dtypes(self._df, rules)
+
+        return synthesize_pandas_frame(self._df, self._canonical_id, rules, missing=None)

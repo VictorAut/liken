@@ -90,33 +90,10 @@ class _SeriesRule:
 
     def __call__(self, series: pd.Series) -> object:
         non_null = series.dropna()
-        if non_null.empty:
-            return self._missing
-
         rule = self._rule
         if callable(rule):
             return rule(non_null)
-        if rule == "first":
-            return non_null.iloc[0]
-        if rule == "last":
-            return non_null.iloc[-1]
-        if rule == "min":
-            return non_null.min()
-        if rule == "max":
-            return non_null.max()
-        if rule == "consensus":
-            counts = _value_counts(non_null)
-            best = max(counts.values())
-            for value in non_null:
-                if counts[value] == best:
-                    return value
-        if rule == "unanimous":
-            counts = _value_counts(non_null)
-            if len(counts) == 1:
-                return non_null.iloc[0]
-            return self._missing
-        # Unreachable: every directive string is handled above.
-        raise AssertionError(f"unhandled synthesize directive: {rule!r}")
+        return apply_directive(rule, list(non_null), self._missing)
 
 
 def _value_counts(values: Iterable[object]) -> dict[object, int]:
@@ -129,6 +106,47 @@ def _value_counts(values: Iterable[object]) -> dict[object, int]:
     for value in values:
         counts[value] = counts.get(value, 0) + 1
     return counts
+
+
+def apply_directive(directive: str, values: list[Any], missing: object) -> object:
+    """Apply a string directive to a group's non-missing python values.
+
+    The directive must be one of the six; callables are invoked by the caller
+    with the backend's natural container, never through this function.
+
+    Args:
+        directive: one of the six directive names.
+        values: the group's non-missing values, in row order.
+        missing: the missing-value sentinel to return for empty groups.
+
+    Returns:
+        One selected value, or `missing` when the group has none.
+
+    Raises:
+        AssertionError: if `directive` is not one of the six directives.
+    """
+    if not values:
+        return missing
+    if directive == "first":
+        return values[0]
+    if directive == "last":
+        return values[-1]
+    if directive == "min":
+        return min(values)
+    if directive == "max":
+        return max(values)
+    if directive == "consensus":
+        counts = _value_counts(values)
+        best = max(counts.values())
+        for value in values:
+            if counts[value] == best:
+                return value
+    if directive == "unanimous":
+        counts = _value_counts(values)
+        if len(counts) == 1:
+            return values[0]
+        return missing
+    raise AssertionError(f"unhandled synthesize directive: {directive!r}")
 
 
 def _series_hashable(series: pd.Series) -> bool:

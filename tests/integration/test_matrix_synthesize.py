@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import pytest
@@ -33,9 +34,10 @@ def _values(helpers, synthesized, column: str) -> list:
     return helpers.get_column_as_list(synthesized, column)
 
 
-def _longest(values):
-    """Callable directive: the longest non-null value of the group."""
-    return max(values, key=len)
+# A lambda, not a module-level function: distributed backends pickle the
+# callable, and lambdas travel by value where a module-level function would
+# pickle by reference — a reference the workers cannot import.
+_longest = lambda values: max(values, key=len)  # noqa: E731
 
 
 PARAMS = [
@@ -235,13 +237,23 @@ def test_matrix_synthesize_strategy_unhashable_values_fall_back_to_first(helpers
         ("B", ["z"]),
     ]
 
-    synthesized = _synthesize(helpers, data, schema, strategy={"tags": "consensus"})
+    # Dask converts object columns to its string dtype at creation, which
+    # would stringify the list values before synthesis ever sees them.
+    if helpers.backend == "dask":
+        import dask
 
-    assert [list(tags) for tags in _values(helpers, synthesized, "tags")] == [["x"], ["z"]]
+        ctx = dask.config.set({"dataframe.convert-string": False})
+    else:
+        ctx = contextlib.nullcontext()
 
-    synthesized = _synthesize(helpers, data, schema, strategy={"tags": "unanimous"})
+    with ctx:
+        synthesized = _synthesize(helpers, data, schema, strategy={"tags": "consensus"})
 
-    assert [list(tags) for tags in _values(helpers, synthesized, "tags")] == [["x"], ["z"]]
+        assert [list(tags) for tags in _values(helpers, synthesized, "tags")] == [["x"], ["z"]]
+
+        synthesized = _synthesize(helpers, data, schema, strategy={"tags": "unanimous"})
+
+        assert [list(tags) for tags in _values(helpers, synthesized, "tags")] == [["x"], ["z"]]
 
 
 def test_matrix_synthesize_strategy_callable_receives_non_null_values(helpers):
