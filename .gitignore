@@ -1,5 +1,7 @@
 .cache/*
 .dev/*
+.opencode/*
+.agents/*
 
 **.local*
 **AGENTS*
