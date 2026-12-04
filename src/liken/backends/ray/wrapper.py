@@ -178,5 +178,5 @@ def _ray_type_allows_min_max(ray_type: object) -> bool:
 
     if isinstance(ray_type, pa.DataType):
         return arrow_type_allows_min_max(ray_type)
-    name = ray_type.name if isinstance(ray_type, np.dtype) else ray_type.__name__
+    name = ray_type.name if isinstance(ray_type, np.dtype) else str(getattr(ray_type, "__name__", ray_type))
     return name.startswith(("int", "uint", "float", "datetime64", "timedelta64"))
