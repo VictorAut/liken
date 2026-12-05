@@ -529,7 +529,22 @@ class Dedupe:
         return wdf.synthesize_record(strategy)
 
     def collect(self) -> UserDataFrame:
-        """Collect canonicalization results and returns the dataframe."""
+        """Collect canonicalization results and returns the dataframe.
+
+        Example:
+            The pipeline methods (`canonicalize`) return the `Dedupe` object
+            for chaining; `collect` is the terminal call that hands back the
+            dataframe:
+
+                import liken as lk
+
+                canonicalized = (
+                    lk.dedupe(df)
+                    .apply(lk.exact())
+                    .canonicalize("address")
+                    .collect()
+                )
+        """
         return self._df
 
     def explain(self) -> str | None:
