@@ -34,9 +34,6 @@ Columns: TypeAlias = str | tuple[str, ...]  # label(s) that identify attributes 
 Keep: TypeAlias = Literal["first", "last"]  # Survivorship rule
 SimilarPairIndices: TypeAlias = tuple[int, int]
 
-# Value-selection directive for `.synthesize`: picks each attribute's value
-# from a canonical cluster's records. Null-skipping is implicit in every
-# directive; a callable receives a column's non-null values and returns one value.
 SynthesizeDirective: TypeAlias = Literal["first", "last", "min", "max", "consensus", "unanimous"]
 SynthesizeRule: TypeAlias = SynthesizeDirective | Callable[..., Any]
 SynthesizeStrategy: TypeAlias = SynthesizeDirective | Mapping[str, SynthesizeRule]
