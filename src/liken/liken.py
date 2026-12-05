@@ -419,8 +419,6 @@ class Dedupe:
         Warning:
             For PySpark dataframes, Dask dataframes and Ray datasets, this
             function forces the collection of data to the driver node.
-            Additionally, this function only supports usage with PySpark `v4`
-            and up.
 
         Returns:
             A dictionary of canonical ids, where values are counts.
