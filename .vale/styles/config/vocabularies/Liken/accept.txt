@@ -8,6 +8,7 @@ lk
 (?i)lsh
 (?i)modin
 (?i)pandas
+(?i)picklable
 (?i)polars
 (?i)pushdown
 (?i)pyarrow

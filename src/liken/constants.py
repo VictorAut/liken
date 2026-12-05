@@ -34,6 +34,14 @@ CANONICAL_ID_RESERVED_MSG: Final[str] = f"canonical_id value '{INTERNAL_CANONICA
 SEQUENTIAL_API_DEFAULT_KEY: Final[str] = "_default_"
 
 
+# SYNTHESIZE STRATEGY:
+
+
+# Value-selection directives accepted by `.synthesize(strategy=...)`. Null
+# skipping is implicit in every directive.
+SYNTHESIZE_DIRECTIVES: Final[tuple[str, ...]] = ("first", "last", "min", "max", "consensus", "unanimous")
+
+
 # ERROR MESSAGES
 
 
@@ -69,5 +77,28 @@ WARN_PIPELINE_REPLACES_DICT_MSG: Final[str] = "Replacing previously added dict d
 WARN_PIPELINE_REPLACES_PIPELINE_MSG: Final[str] = "Replacing previously added 'Pipeline' deduper with a new 'Pipeline' deduper"
 WARN_COL_RECHAINED_MSG: Final[str] = "Chaining a second deduper on the same 'Col' replaces the previously chained deduper; only the last one applies"
 WARN_COL_REUSED_MSG: Final[str] = "The same 'Col' is used in more than one step; each step re-applies its deduper"
+
+# synthesize strategy errors
+
+INVALID_SYNTHESIZE_STRATEGY_MSG: Final[str] = (
+    "`strategy` must be one of " + repr(SYNTHESIZE_DIRECTIVES) + ", got '{}'"
+)
+INVALID_SYNTHESIZE_TYPE_MSG: Final[str] = (
+    "`strategy` must be a string or a mapping of column labels to directives, got '{}'"
+)
+INVALID_SYNTHESIZE_KEY_MSG: Final[str] = "synthesize strategy keys must be column labels, got '{}'"
+INVALID_SYNTHESIZE_RULE_MSG: Final[str] = (
+    "Invalid synthesize rule for column '{}': expected one of ('first', 'last', 'min', 'max', 'consensus',"
+    " 'unanimous') or a callable, got {!r}"
+)
+INVALID_SYNTHESIZE_COLUMN_MSG: Final[str] = (
+    "Invalid synthesize column '{}': unknown column label, or the canonical_id column which cannot be synthesized"
+)
+INVALID_SYNTHESIZE_DTYPE_MSG: Final[str] = (
+    "Invalid synthesize strategy for column '{}': 'min' and 'max' require a numeric or temporal column, got '{}'"
+)
+INVALID_SYNTHESIZE_RESERVED_MSG: Final[str] = (
+    "Invalid synthesize column '{}': the label collides with a liken internal synthesize helper column"
+)
 
 # fmt: on

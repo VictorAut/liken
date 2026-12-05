@@ -25,8 +25,7 @@ Only candidate pairs are compared; the rest are never scored.
 In liken, the pipeline stage that executes the applied dedupers and
 labels duplicate records with a shared `canonical_id`. Every record is
 kept, and the record chosen by survivorship is the cluster's
-[representative](#representative-record). A synthetic consolidated
-record can be built separately with `synthesize`.
+[representative](#representative-record).
 
 In ER literature, canonicalization usually means consolidation:
 merging each [cluster](#clustering) of duplicates into a single record.
@@ -69,6 +68,7 @@ for its [cluster](#clustering).
 The policy that picks each cluster's
 [representative record](#representative-record): `"first"` keeps the
 earliest record of the cluster in row order, `"last"` the latest. Denoted by the `keep` argument in [.drop_duplicates()](../reference/liken.md#liken.Dedupe.drop_duplicates) and .[canonicalize()](../reference/liken.md#liken.Dedupe.canonicalize)
+
 
 ### Transitive closure
 

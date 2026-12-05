@@ -4,6 +4,24 @@ title: Release History
 
 <!-- vale off -->
 
+## v0.18.0 (2026-12-05)
+
+**Features**
+
+- `.synthesize` now accepts a `strategy` argument that picks each column's
+  value: `first`, `last`, `min`, `max`, `consensus`, `unanimous`, or a
+  callable; globally or per column.
+
+
+
+## v0.17.0 (2026-12-02)
+
+**Features**
+
+- Custom callables operating on multiple (i.e. a tuple of) columns are are now fully supported.
+
+
+
 ## v0.16.3 (2026-12-01)
 
 **Fixes**

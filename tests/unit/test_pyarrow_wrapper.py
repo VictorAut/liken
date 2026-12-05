@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import date
+from typing import Any
+
 import pyarrow as pa
+import pytest
 
 import liken as lk
 from liken.backends.pyarrow.backend import PyarrowBackend
 from liken.constants import CANONICAL_ID
 from liken.core.dispatcher import get_backend
+from liken.exceptions import InvalidArgumentValueError
 
 
 # HELPERS:
@@ -286,6 +291,137 @@ def test_synthesize_record_on_empty_table():
 
     assert result.num_rows == 0
     assert result.column_names == [CANONICAL_ID, "address"]
+
+
+# SYNTHESIZE STRATEGIES:
+
+
+def test_synthesize_record_last_per_group():
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0, 1],
+            "address": ["first", "second", "only"],
+            "price": [10, 20, 5],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy="last")
+
+    assert result.column("address").to_pylist() == ["second", "only"]
+    assert result.column("price").to_pylist() == [20, 5]
+
+
+def test_synthesize_record_min_skips_missing_and_all_null_group_gives_null():
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0, 1, 2],
+            "price": [10, 5, None, None],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy="min")
+
+    assert result.column("price").to_pylist() == [5, None, None]
+
+
+def test_synthesize_record_max():
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0, 1],
+            "price": [10, 5, 7],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy="max")
+
+    assert result.column("price").to_pylist() == [10, 7]
+
+
+def test_synthesize_record_min_raises_on_non_numeric_column():
+    df = pa.table({CANONICAL_ID: [0, 0], "name": ["a", "b"]})
+
+    with pytest.raises(InvalidArgumentValueError, match="Invalid synthesize strategy for column 'name'"):
+        _wrap(df).synthesize_record(strategy="min")
+
+
+def test_synthesize_record_min_accepts_temporal_column():
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0],
+            "day": [date(2024, 5, 2), date(2024, 5, 1)],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy="min")
+
+    assert result.column("day").to_pylist() == [date(2024, 5, 1)]
+
+
+def test_synthesize_record_consensus_tie_breaks_to_first_occurrence():
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0, 0, 0, 1],
+            "name": ["ann", "bob", "ann", "bob", "cat"],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy="consensus")
+
+    assert result.column("name").to_pylist() == ["ann", "cat"]
+
+
+def test_synthesize_record_unanimous_all_null_group_gives_null():
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0, 1, 1, 2, 2],
+            "name": ["ann", "ann", "ann", "bob", None, None],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy={"name": "unanimous"})
+
+    assert result.column("name").to_pylist() == ["ann", None, None]
+
+
+def test_synthesize_record_unhashable_values_fall_back_to_first():
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0, 1],
+            "tags": [["x"], ["y"], ["z"]],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy={"tags": "consensus"})
+
+    assert result.column("tags").to_pylist() == [["x"], ["z"]]
+
+
+def test_synthesize_record_callable_receives_list_of_non_null_values():
+    seen: list[list[Any]] = []
+
+    def record(values):
+        seen.append(list(values))
+        return values[0]
+
+    df = pa.table(
+        {
+            CANONICAL_ID: [0, 0, 1],
+            "name": ["ann", None, "bob"],
+        }
+    )
+
+    result = _wrap(df).synthesize_record(strategy={"name": record})
+
+    assert result.column("name").to_pylist() == ["ann", "bob"]
+    assert seen == [["ann"], ["bob"]]
+
+
+def test_synthesize_record_callable_may_return_null():
+    df = pa.table({CANONICAL_ID: [0, 0], "name": ["a", "b"]})
+
+    result = _wrap(df).synthesize_record(strategy={"name": lambda values: None})
+
+    assert result.column("name").to_pylist() == [None]
 
 
 # END-TO-END:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 from typing import Self
+from typing import cast
 from typing import final
 
 import pandas as pd
@@ -17,6 +18,11 @@ if TYPE_CHECKING:
     import dask.dataframe as dd
 
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
+
+from liken.core.synthesize import check_pandas_min_max_dtypes
+from liken.core.synthesize import resolve_synthesize_rules
+from liken.core.synthesize import synthesize_pandas_frame
 
 
 @final
@@ -103,11 +109,23 @@ class DaskDF(DF["dd.DataFrame"], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> dd.DataFrame:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> dd.DataFrame:
+        if strategy is None:
 
-        def _first_non_null(series):
-            non_null = series.dropna()
-            return non_null.iloc[0] if len(non_null) else None
+            def _first_non_null(series):
+                non_null = series.dropna()
+                return non_null.iloc[0] if len(non_null) else None
+
+            df = self._df.compute()
+            return df.groupby(self._canonical_id).agg(_first_non_null).reset_index()
 
         df = self._df.compute()
-        return df.groupby(self._canonical_id).agg(_first_non_null).reset_index()
+        rules = resolve_synthesize_rules(strategy, list(self._df.columns), self._canonical_id)
+        check_pandas_min_max_dtypes(df, rules)
+
+        # Computed to pandas, like the default path; the declared return
+        # type follows the wrapper's `D` parameter.
+        return cast(
+            "dd.DataFrame",
+            synthesize_pandas_frame(df, self._canonical_id, rules, missing=None),
+        )

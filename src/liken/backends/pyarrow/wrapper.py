@@ -9,13 +9,22 @@ from typing import final
 
 import pyarrow as pa
 
+from liken.constants import INVALID_SYNTHESIZE_DTYPE_MSG
 from liken.core.missing import is_missing
+from liken.core.synthesize import apply_directive
+from liken.core.synthesize import arrow_type_allows_min_max
+from liken.core.synthesize import resolve_synthesize_rules
 from liken.core.wrapper import DF
 from liken.core.wrapper import CanonicalIdMixin
+from liken.exceptions import InvalidArgumentValueError
 
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from liken.types import Keep
+    from liken.types import SynthesizeRule
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -89,7 +98,7 @@ class ArrowDF(DF[pa.Table], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> pa.Table:
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> pa.Table:
         df = self._df
         canonical_id = self._canonical_id
         canonical = df.column(canonical_id)
@@ -106,12 +115,53 @@ class ArrowDF(DF[pa.Table], CanonicalIdMixin):
         data_names = [name for name in df.column_names if name != canonical_id]
 
         columns: list[pa.Array] = [pa.array(keys, type=canonical_type)]
+
+        if strategy is None:
+            for name in data_names:
+                values = df.column(name).to_pylist()
+                merged: list[object] = [_first_non_null(values, groups[key]) for key in keys]
+                columns.append(pa.array(merged, type=df.column(name).type))
+            return pa.Table.from_arrays(columns, names=[canonical_id, *data_names])
+
+        rules = resolve_synthesize_rules(strategy, df.column_names, canonical_id)
+        self._check_min_max_dtypes(rules)
+
         for name in data_names:
             values = df.column(name).to_pylist()
-            merged: list[object] = [_first_non_null(values, groups[key]) for key in keys]
+            rule: SynthesizeRule = rules[name]
+            if rule in ("consensus", "unanimous") and pa.types.is_nested(df.column(name).type):
+                # Nested types are unhashable; consensus/unanimous fall back
+                # to `first` for the whole column (documented).
+                rule = "first"
+            rule_fn = _rule_function(rule)
+            merged = []
+            for key in keys:
+                non_missing = [values[i] for i in groups[key] if not is_missing(values[i])]
+                merged.append(rule_fn(non_missing))
             columns.append(pa.array(merged, type=df.column(name).type))
 
         return pa.Table.from_arrays(columns, names=[canonical_id, *data_names])
+
+    def _check_min_max_dtypes(self, rules: dict[str, SynthesizeRule]) -> None:
+        """Raise when `min`/`max` target a non-numeric, non-temporal column."""
+        for column, rule in rules.items():
+            if rule not in ("min", "max"):
+                continue
+            arrow_type = self._df.column(column).type
+            if arrow_type_allows_min_max(arrow_type):
+                continue
+            raise InvalidArgumentValueError(INVALID_SYNTHESIZE_DTYPE_MSG.format(column, arrow_type))
+
+
+def _rule_function(rule: SynthesizeRule) -> Callable[[list[object]], object]:
+    """Bind a directive into a callable over a group's non-missing values."""
+    if callable(rule):
+        return rule
+
+    def fn(values: list[object]) -> object:
+        return apply_directive(rule, values, None)
+
+    return fn
 
 
 def _first_non_null(values: list[Any], indices: list[int]) -> Any:

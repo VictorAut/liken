@@ -9,14 +9,21 @@ from typing import final
 import pandas as pd
 import pyarrow as pa
 
+from liken.constants import INVALID_SYNTHESIZE_DTYPE_MSG
+from liken.core.synthesize import arrow_type_allows_min_max
+from liken.core.synthesize import resolve_synthesize_rules
+from liken.core.synthesize import synthesize_pandas_frame
 from liken.core.wrapper import DF
 from liken.core.wrapper import CanonicalIdMixin
+from liken.exceptions import InvalidArgumentValueError
 
 
 if TYPE_CHECKING:
     from ray.data import Dataset as RayDataset
 
     from liken.types import Keep
+    from liken.types import SynthesizeRule
+    from liken.types import SynthesizeStrategy
 
 
 @final
@@ -118,10 +125,58 @@ class RayDF(DF["RayDataset"], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self):
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None):
         canonical_id = self._canonical_id
 
-        def fn(df: pd.DataFrame):
-            return df.groupby(canonical_id, as_index=False).first()
+        if strategy is None:
 
-        return self._df.map_batches(fn, batch_format="pandas")
+            def fn(df: pd.DataFrame):
+                return df.groupby(canonical_id, as_index=False).first()
+
+            # Ray stubs reject an annotated wrapper method's batch callable;
+            # targeted ignore, house precedent for ray stub gaps.
+            return self._df.map_batches(fn, batch_format="pandas")  # type: ignore[arg-type]
+
+        rules = resolve_synthesize_rules(strategy, list(self._df.columns()), canonical_id)
+        self._check_min_max_dtypes(rules)
+
+        def fn(df: pd.DataFrame):
+            # Batch-local: clusters spanning a batch boundary produce one
+            # synthetic record per batch (accepted approximation, documented).
+            return synthesize_pandas_frame(df, canonical_id, rules, missing=None)
+
+        # Ray stubs reject an annotated wrapper method's batch callable;
+        # targeted ignore, house precedent for ray stub gaps.
+        return self._df.map_batches(fn, batch_format="pandas")  # type: ignore[arg-type]
+
+    def _check_min_max_dtypes(self, rules: dict[str, SynthesizeRule]) -> None:
+        """Raise when `min`/`max` target a non-numeric, non-temporal column.
+
+        Runs eagerly against the dataset schema, at synthesis time. The
+        schema mixes pyarrow types with pandas-native ones; object columns
+        cannot be probed without executing the lineage, so they raise
+        (pandas-family backends probe object columns instead).
+        """
+        schema = self._df.schema()
+        types = dict(zip(schema.names, schema.types, strict=True))
+        for column, rule in rules.items():
+            if rule not in ("min", "max"):
+                continue
+            if _ray_type_allows_min_max(types[column]):
+                continue
+            raise InvalidArgumentValueError(INVALID_SYNTHESIZE_DTYPE_MSG.format(column, types[column]))
+
+
+def _ray_type_allows_min_max(ray_type: object) -> bool:
+    """Apply the `min`/`max` gate to a ray schema type.
+
+    Pyarrow types go through the shared arrow gate. Pandas-native types
+    (numpy dtypes and python types) are matched by name; object columns
+    raise, since probing their values would execute the lineage.
+    """
+    import numpy as np
+
+    if isinstance(ray_type, pa.DataType):
+        return arrow_type_allows_min_max(ray_type)
+    name = ray_type.name if isinstance(ray_type, np.dtype) else str(getattr(ray_type, "__name__", ray_type))
+    return name.startswith(("int", "uint", "float", "datetime64", "timedelta64"))

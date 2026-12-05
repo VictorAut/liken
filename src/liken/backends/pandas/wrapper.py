@@ -15,6 +15,11 @@ from liken.core.wrapper import CanonicalIdMixin
 
 if TYPE_CHECKING:
     from liken.types import Keep
+    from liken.types import SynthesizeStrategy
+
+from liken.core.synthesize import check_pandas_min_max_dtypes
+from liken.core.synthesize import resolve_synthesize_rules
+from liken.core.synthesize import synthesize_pandas_frame
 
 
 @final
@@ -63,9 +68,16 @@ class PandasDF(DF[pd.DataFrame], CanonicalIdMixin):
 
     # SYNTHETIC RECORD:
 
-    def synthesize_record(self) -> pd.DataFrame:
-        def _first_non_null(series: pd.Series):
-            non_null = series.dropna()
-            return non_null.iloc[0] if not non_null.empty else pd.NA
+    def synthesize_record(self, strategy: SynthesizeStrategy | None = None) -> pd.DataFrame:
+        if strategy is None:
 
-        return self._df.groupby(self._canonical_id, as_index=False).agg(_first_non_null)
+            def _first_non_null(series: pd.Series):
+                non_null = series.dropna()
+                return non_null.iloc[0] if not non_null.empty else pd.NA
+
+            return self._df.groupby(self._canonical_id, as_index=False).agg(_first_non_null)
+
+        rules = resolve_synthesize_rules(strategy, list(self._df.columns), self._canonical_id)
+        check_pandas_min_max_dtypes(self._df, rules)
+
+        return synthesize_pandas_frame(self._df, self._canonical_id, rules, missing=pd.NA)

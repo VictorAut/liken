@@ -1,6 +1,7 @@
 .cache/*
-.claude/*
 .dev/*
+.opencode/*
+.agents/*
 
 **.local*
 **AGENTS*
@@ -15,7 +16,5 @@ htmlcov/
 coverage.*
 
 site/
-
-.memsearch
 
 scripts/**/results/
