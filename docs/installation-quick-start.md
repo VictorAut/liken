@@ -56,6 +56,7 @@ Install them optionally by specifying one or more extras in square brackets, or 
     ```bash
     uv add "liken[dask]"            # Installs only the dask extra
     uv add "liken[dask,pyspark]"    # Installs the dask and pyspark extras
+    uv add "liken[duckdb]"          # Installs the duckdb extra
     uv add "liken[all]"             # Install all extras
     ```
 
@@ -64,6 +65,7 @@ Install them optionally by specifying one or more extras in square brackets, or 
     ```bash
     pip install "liken[dask]"            # Installs only the dask extra
     pip install "liken[dask,pyspark]"    # Installs the dask and pyspark extras
+    pip install "liken[duckdb]"          # Installs the duckdb extra
     pip install "liken[all]"             # Install all extras
     ```
 
@@ -72,6 +74,7 @@ Install them optionally by specifying one or more extras in square brackets, or 
     ```bash
     poetry add "liken[dask]"            # Installs only the dask extra
     poetry add "liken[dask,pyspark]"    # Installs the dask and pyspark extras
+    poetry add "liken[duckdb]"          # Installs the duckdb extra
     poetry add "liken[all]"             # Install all extras
     ```
 

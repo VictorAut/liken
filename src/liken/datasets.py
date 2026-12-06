@@ -128,7 +128,7 @@ def fake_10(
     """Synthetic 10 rows.
 
     Args:
-        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask" or "pyarrow".
+        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask", "pyarrow" or "duckdb".
         spark_session: The pyspark spark session if requesting data using
             "spark" backend.
 
@@ -153,7 +153,7 @@ def fake_1K(
     """Synthetic 1K (one thousand) rows.
 
     Args:
-        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask" or "pyarrow".
+        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask", "pyarrow" or "duckdb".
         spark_session: The pyspark spark session if requesting data using
             "spark" backend.
 
@@ -181,7 +181,7 @@ def fake_100K(
     """Synthetic 100K (one hundred thousand) rows.
 
     Args:
-        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask" or "pyarrow".
+        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask", "pyarrow" or "duckdb".
         spark_session: The pyspark spark session if requesting data using
             "spark" backend.
 
@@ -209,7 +209,7 @@ def fake_1M(
     """Synthetic 1M (one million) rows.
 
     Args:
-        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask" or "pyarrow".
+        backend: One of "pandas", "polars", "modin", "pyspark", "ray", "dask", "pyarrow" or "duckdb".
         spark_session: The pyspark spark session if requesting data using
             "spark" backend.
 

@@ -114,6 +114,20 @@ Pass your dataframe to the top-level `dedupe` function.
     )
     ```
 
+=== "DuckDB"
+
+    ```python
+    import liken as lk
+    import duckdb
+
+    df = duckdb.sql("SELECT * FROM '...'")
+
+    df = (
+        lk.dedupe(df)
+        # ...
+    )
+    ```
+
 === "PySpark"
 
     ```python
@@ -175,4 +189,4 @@ lk.dedupe(df).explore({"email": lk.tfidf()})
 
 !!! warning
 
-    `explore` runs on the pandas, polars, modin and pyarrow backends. On dask, ray or pyspark, `explore` is **not supported** and raises a `ValueError`.
+    `explore` runs on the pandas, polars, modin, pyarrow and duckdb backends. On dask, ray or pyspark, `explore` is **not supported** and raises a `ValueError`.
