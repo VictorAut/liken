@@ -4,6 +4,17 @@ title: Release History
 
 <!-- vale off -->
 
+
+## v0.19.0 (2026-12-06)
+
+**Features**
+
+- DuckDB is now a supported input backend. Pass a `duckdb.DuckDBPyRelation`
+  to any Liken entry point and get DuckDB relations back. Install with
+  `liken[duckdb]`.
+
+
+
 ## v0.18.0 (2026-12-05)
 
 **Features**

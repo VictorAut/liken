@@ -2,6 +2,7 @@
 (?i)dask
 (?i)dataframe
 (?i)dedupers?
+(?i)duckdb
 (?i)jaccard
 (?i)liken
 lk

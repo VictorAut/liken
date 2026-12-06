@@ -12,6 +12,7 @@ from typing import TypeAlias
 
 if TYPE_CHECKING:
     import dask.dataframe as dd
+    import duckdb
     import modin.pandas as mpd
     import pandas as pd
     import polars as pl
@@ -20,7 +21,14 @@ if TYPE_CHECKING:
     from ray.data import Dataset as RayDataset
 
     UserDataFrame: TypeAlias = (
-        pd.DataFrame | pl.DataFrame | mpd.DataFrame | RayDataset | dd.DataFrame | spark.DataFrame | pa.Table
+        pd.DataFrame
+        | pl.DataFrame
+        | mpd.DataFrame
+        | RayDataset
+        | dd.DataFrame
+        | spark.DataFrame
+        | pa.Table
+        | duckdb.DuckDBPyRelation
     )
     InternalDataFrame: TypeAlias = UserDataFrame | list[spark.Row]
 else:
@@ -28,7 +36,7 @@ else:
     InternalDataFrame = object
 
 
-SupportedBackends: TypeAlias = Literal["pandas", "polars", "modin", "pyspark", "ray", "dask", "pyarrow"]
+SupportedBackends: TypeAlias = Literal["pandas", "polars", "modin", "pyspark", "ray", "dask", "pyarrow", "duckdb"]
 
 Columns: TypeAlias = str | tuple[str, ...]  # label(s) that identify attributes of a dataframe for deduplication
 Keep: TypeAlias = Literal["first", "last"]  # Survivorship rule
