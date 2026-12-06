@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import Self
-from typing import final
 
 import pyarrow as pa
 
@@ -27,9 +26,12 @@ if TYPE_CHECKING:
     from liken.types import SynthesizeStrategy
 
 
-@final
 class ArrowDF(DF[pa.Table], CanonicalIdMixin):
-    """PyArrow Table wrapper"""
+    """PyArrow Table wrapper
+
+    Subclassed by the duckdb wrapper, which materialises its relation input
+    into a pyarrow table and reuses this machinery.
+    """
 
     def __init__(self, df: pa.Table, source_id: str | None = None, *, canonical_id: str):
         self._df: pa.Table = self._add_canonical_id(df, source_id, canonical_id)

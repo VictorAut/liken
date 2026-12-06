@@ -15,12 +15,13 @@ def test_backends_are_registered():
         "ray",
         "pyspark",
         "pyarrow",
+        "duckdb",
     }
 
 
 @pytest.mark.parametrize(
     "backend_name",
-    ["dask", "modin", "ray"],
+    ["dask", "modin", "ray", "duckdb"],
 )
 def test_is_match_false_when_backend_import_fails(backend_name, monkeypatch):
     """A backend whose import fails for any reason is not a match.
@@ -35,7 +36,7 @@ def test_is_match_false_when_backend_import_fails(backend_name, monkeypatch):
     real_import = builtins.__import__
 
     def broken_import(name, *args, **kwargs):
-        if name in {"dask.dataframe", "modin.pandas", "ray", "pyspark.sql"}:
+        if name in {"dask.dataframe", "modin.pandas", "ray", "pyspark.sql", "duckdb"}:
             raise TypeError(f"broken backend library: {name}")
         return real_import(name, *args, **kwargs)
 

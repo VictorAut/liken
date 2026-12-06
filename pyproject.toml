@@ -42,11 +42,13 @@ modin = ["modin[dask,ray]>=0.22.0"]
 # 2.60 dropped block ordering across hash-shuffle repartition, breaking input-order collect.
 ray = ["ray>=2.50.0,<2.60"]
 dask = ["dask[dataframe]>=2024.8.0"]
+duckdb = ["duckdb>=1.0.0"]
 all = [
     "pyspark>=4.0.0",
     "modin[dask,ray]>=0.22.0",
     "ray>=2.50.0,<2.60",
     "dask[dataframe]>=2024.8.0",
+    "duckdb>=1.0.0",
 ]
 
 [dependency-groups]
@@ -122,7 +124,7 @@ extend-select = ["I", "UP", "B", "SIM", "C4", "RET", "RUF", "TC", "ERA", "PGH"]
 [tool.ruff.lint.per-file-ignores]
 "src/liken/__init__.py" = ["RUF022"]
 "src/liken/custom.py" = ["RUF022"]
-"src/liken/backends/{dask,modin,ray,pyspark}/**" = ["PLC0415"]
+"src/liken/backends/{dask,modin,ray,pyspark,duckdb}/**" = ["PLC0415"]
 
 [tool.ruff.lint.isort]
 force-single-line = true
