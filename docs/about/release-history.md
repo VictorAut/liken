@@ -4,7 +4,8 @@ title: Release History
 
 <!-- vale off -->
 
-## Unreleased
+
+## v0.19.0 (2026-12-06)
 
 **Features**
 
