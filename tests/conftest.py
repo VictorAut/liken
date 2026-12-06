@@ -195,6 +195,9 @@ class Helpers:
         if self.backend == "pyarrow":
             return df.column(col).to_pylist()
 
+        if self.backend == "duckdb":
+            return df.to_arrow_table().column(col).to_pylist()
+
         raise ValueError(f"Unknown backend: {self.backend}")
 
     def add_column(self, df, column: list, label: str, dtype=None):
@@ -210,6 +213,14 @@ class Helpers:
 
         if self.backend == "pyarrow":
             return df.append_column(label, pa.array(column, type=pa.string() if dtype is str else None))
+
+        if self.backend == "duckdb":
+            import duckdb
+
+            table = df.to_arrow_table().append_column(
+                label, pa.array(column, type=pa.string() if dtype is str else None)
+            )
+            return duckdb.arrow(table)
 
         if self.backend == "dask":
 
@@ -289,6 +300,16 @@ class Helpers:
                 if data
                 else pa.table({name: pa.array([], type=pa.null()) for name in schema})
             )
+
+        if self.backend == "duckdb":
+            import duckdb
+
+            table = (
+                pa.Table.from_pylist([dict(zip(schema, row, strict=True)) for row in data])
+                if data
+                else pa.table({name: pa.array([], type=pa.null()) for name in schema})
+            )
+            return duckdb.arrow(table)
 
         if self.backend == "pyspark":
             df = self.spark_session.createDataFrame(schema=schema, data=data)
