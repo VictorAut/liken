@@ -10,5 +10,6 @@ def test_all_extras(expect_backends):
             "dask",
             "ray",
             "pyspark",
+            "duckdb",
         ]
     )

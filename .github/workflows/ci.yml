@@ -44,7 +44,7 @@ jobs:
     strategy:
       matrix:
         python-version: [ "3.11", "3.12", "3.13", "3.14", "3.15" ]
-        extras: [ "minimal", "all", "dask", "ray", "pyspark", "modin" ]
+        extras: [ "minimal", "all", "dask", "ray", "pyspark", "modin", "duckdb" ]
         exclude:
           # no cp315 wheels for ray (which modin and all pull in)
           - { python-version: "3.15", extras: "all" }
@@ -78,6 +78,7 @@ jobs:
           - { env: dask-floor, python-version: "3.11" }
           - { env: ray-floor, python-version: "3.11" }
           - { env: modin-floor, python-version: "3.11" }
+          - { env: duckdb-floor, python-version: "3.11" }
           - { env: pandas-latest, python-version: "3.15" }
           - { env: polars-latest, python-version: "3.15" }
           - { env: pyarrow-latest, python-version: "3.15" }
@@ -85,6 +86,7 @@ jobs:
           - { env: dask-latest, python-version: "3.15" }
           - { env: ray-latest, python-version: "3.14" }
           - { env: modin-latest, python-version: "3.14" }
+          - { env: duckdb-latest, python-version: "3.15" }
 
     steps:
       - uses: actions/checkout@v7
