@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import duckdb
 import pytest
 
 
 pytest.importorskip("duckdb")
 
+import duckdb
 import pyarrow as pa
 
 import liken as lk
@@ -41,6 +41,15 @@ def test_backend_supports_explore():
 
 def test_is_match_false_for_non_relations():
     assert DuckDBBackend().is_match(object()) is False
+
+
+def test_relation_from_a_secondary_connection_is_accepted():
+    """The connection contract: input may be any supported relation, from
+    any connection."""
+    connection = duckdb.connect()
+    rel = connection.sql("SELECT * FROM (VALUES ('a', 'x'), ('b', 'y')) t(address, id)")
+
+    assert get_backend(rel).name == "duckdb"
 
 
 # CREATE_DF:

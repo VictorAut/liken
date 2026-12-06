@@ -22,6 +22,8 @@ from liken.validations import validate_explore_column_exists
 
 
 if TYPE_CHECKING:
+    import duckdb
+
     from liken.core.backend import Backend
     from liken.core.deduper import BaseDeduper
     from liken.core.deduper import ThresholdDeduper
@@ -132,7 +134,7 @@ def _sample(df: UserDataFrame, backend_name: str, frac: float) -> UserDataFrame:
     if backend_name == "duckdb":
         # `rel.sample` is 2.x-only; the pyarrow-style indexed take over the
         # materialised table keeps one uniform path across the floor range.
-        table = cast("Any", df).to_arrow_table()
+        table = cast("duckdb.DuckDBPyRelation", df).to_arrow_table()
         n = table.num_rows
         k = round(frac * n)
         indices = sorted(random.sample(range(n), k))

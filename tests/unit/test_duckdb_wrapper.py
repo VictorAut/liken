@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import duckdb
 import pytest
 
 
 pytest.importorskip("duckdb")
 
+import duckdb
 import pyarrow as pa
 
 import liken as lk
