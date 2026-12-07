@@ -1,6 +1,6 @@
 [project]
 name = "liken"
-version = "0.19.0"
+version = "0.19.1"
 description = "A Python library for near deduplication and entity resolution."
 authors = [{ name = "VictorAut" }]
 requires-python = ">=3.11"
