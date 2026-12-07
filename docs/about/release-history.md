@@ -5,6 +5,13 @@ title: Release History
 <!-- vale off -->
 
 
+## v0.19.1 (2026-12-07)
+
+**Misc**
+
+- DuckDB logo included on homepage as supported backend.
+
+
 ## v0.19.0 (2026-12-06)
 
 **Features**
