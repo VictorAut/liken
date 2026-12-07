@@ -13,6 +13,7 @@
 <a href="https://pypi.python.org/pypi/liken"><img height="20" alt="PyPI Version" src="https://img.shields.io/pypi/v/liken"></a>
 <img alt="PyPI - Python Version" src="https://img.shields.io/pypi/pyversions/liken">
 <img height="20" alt="PyPI Downloads per month" src="https://static.pepy.tech/badge/liken/month">
+<img height="20" alt="PyPI Downloads all time" src="https://static.pepy.tech/badge/liken">
 <img height="20" alt="Tests" src="https://img.shields.io/github/actions/workflow/status/VictorAut/liken/ci.yml?label=CI">
 <img height="20" alt="Coverage" src="https://img.shields.io/codecov/c/github/VictorAut/liken">
 <img height="20" alt="License" src="https://img.shields.io/github/license/VictorAut/liken">
@@ -87,6 +88,10 @@ The key features are:
 
   <a href="https://arrow.apache.org/docs/python/" target="_blank">
     <img src="images/supported-libraries/arrow.png" alt="Dask">
+  </a>
+
+  <a href="https://duckdb.org/docs/2.0/clients/python/overview" target="_blank">
+    <img src="images/supported-libraries/duckdb.png" alt="DuckDB">
   </a>
 
 </div>
